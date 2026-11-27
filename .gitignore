@@ -1,0 +1,35 @@
+# ---------------- 密钥与本地数据 ----------------
+.env
+data/
+.build/
+*.db
+*.db-wal
+*.db-shm
+
+# ---------------- 测试素材（人脸照片/视频） ----------------
+# 整个目录忽略，只保留说明文件；避免把真人照片推进团队仓库
+tests/fixtures/*
+!tests/fixtures/README.md
+!tests/fixtures/.gitkeep
+
+# ---------------- Python ----------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---------------- 编辑器 / 系统 ----------------
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ---------------- 日志与临时产物 ----------------
+*.log
+tmp/
+.tmp*

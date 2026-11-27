@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>景枢知途 · 登录与人脸录入</title>
+<style>
+:root{
+  --bg:#F4F6F7; --panel:#FFFFFF; --ink:#18242C; --ink-2:#465862; --ink-3:#7A8A93;
+  --line:#E2E8EB; --line-2:#EDF1F3; --side:#1E2A33; --side-ink:#C7D3D9; --side-ink-2:#7E929C;
+  --accent:#2F7D75; --accent-dark:#266861; --accent-soft:#E6F1EF;
+  --warn:#B4692A; --warn-soft:#F7EDE2; --danger:#B03A3A; --danger-soft:#FBEBEB; --ok:#2F7D5B; --ok-soft:#EAF3EC;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;font-size:15px;line-height:1.6}
+button{font-family:inherit;cursor:pointer}
+.wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.card{display:grid;grid-template-columns:320px 480px;background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 8px 30px rgba(24,36,44,.08);max-width:800px;width:100%}
+
+.brand{background:var(--side);color:var(--side-ink);padding:36px 30px;display:flex;flex-direction:column}
+.brand .logo{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.brand h1{margin:0;font-size:19px;font-weight:600;color:#F2F6F7}
+.brand .sub{font-size:13px;color:var(--side-ink-2);margin:2px 0 24px}
+.brand .slogan{font-size:13px;line-height:1.7;color:#8FD0C8;border-left:2px solid var(--accent);padding:6px 12px;background:rgba(47,125,117,.16);border-radius:0 8px 8px 0;margin-bottom:26px}
+.brand .feat{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.brand .feat li{display:flex;gap:9px;font-size:13px;color:var(--side-ink);align-items:flex-start}
+.brand .feat li i{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none;margin-top:8px}
+.brand .foot{margin-top:auto;font-size:12px;color:var(--side-ink-2)}
+
+.main{padding:32px 36px;display:flex;flex-direction:column}
+.title{font-size:18px;font-weight:600;margin:0 0 4px}
+.desc{font-size:13px;color:var(--ink-3);margin:0 0 20px}
+
+.form{display:grid;gap:16px}
+.field label{display:block;font-size:13px;color:var(--ink-2);margin-bottom:7px}
+.field input{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 14px;font-size:14px;color:var(--ink);outline:none}
+.field input:focus{border-color:var(--accent)}
+.btn{height:46px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:15px;font-weight:500;transition:.15s;width:100%}
+.btn:hover{background:var(--accent-dark)}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent);height:40px;font-size:14px}
+.btn.ghost:hover{background:var(--accent-soft)}
+.btn:disabled{background:#B9C6C4;cursor:not-allowed}
+
+.stage{position:relative;aspect-ratio:4/3;background:#0F1A20;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:none}
+.stage video.on{display:block}
+.stage .grid{position:absolute;inset:0;opacity:.06;background-image:linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px);background-size:28px 28px}
+.stage .placeholder{position:relative;z-index:2;color:#7E929C;font-size:13px;text-align:center;padding:0 20px}
+.stage .placeholder>div{font-size:40px;margin-bottom:8px;opacity:.5}
+.frame{position:absolute;z-index:3;width:58%;height:72%;border-radius:50%;pointer-events:none;display:none}
+.frame.on{display:block}
+.frame::before,.frame::after,.frame i{content:"";position:absolute;width:30px;height:30px;border:3px solid var(--accent)}
+.frame::before{top:0;left:0;border-right:0;border-bottom:0;border-radius:16px 0 0 0}
+.frame::after{top:0;right:0;border-left:0;border-bottom:0;border-radius:0 16px 0 0}
+.frame i:first-of-type{bottom:0;left:0;border-right:0;border-top:0;border-radius:0 0 0 16px}
+.frame i:last-of-type{bottom:0;right:0;border-left:0;border-top:0;border-radius:0 0 16px 0}
+.stage .hint{position:absolute;z-index:4;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(24,36,44,.78);color:#EAF1F3;font-size:12.5px;padding:6px 14px;border-radius:999px;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+.stage .rec{position:absolute;top:12px;left:12px;z-index:4;display:none;align-items:center;gap:6px;background:rgba(176,58,58,.9);color:#fff;font-size:12px;padding:4px 10px;border-radius:999px}
+.stage .rec.on{display:flex}
+.stage .rec b{width:8px;height:8px;border-radius:50%;background:#fff;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+
+.status{margin-top:14px;padding:12px 14px;border-radius:10px;font-size:13.5px;display:none;line-height:1.55}
+.status.show{display:block}
+.status.ok{background:var(--ok-soft);color:var(--ok)}
+.status.warn{background:var(--warn-soft);color:#7A4E22}
+.status.danger{background:var(--danger-soft);color:var(--danger)}
+.status.info{background:var(--accent-soft);color:var(--accent-dark)}
+.actions{margin-top:16px;display:grid;gap:10px}
+
+.panel{display:none}
+.panel.on{display:block}
+
+.done-box{text-align:center;padding:16px 0}
+.done-box .big{font-size:44px;margin-bottom:8px}
+.done-box h3{margin:0 0 8px;font-size:17px}
+.done-box p{color:var(--ink-2);font-size:13.5px;margin:4px 0}
+
+.demo{margin-top:20px;border-top:1px dashed var(--line);padding-top:14px}
+.demo p{margin:0 0 8px;font-size:12px;color:var(--ink-3)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--line);background:var(--panel);color:var(--ink-2);font-size:12.5px;padding:5px 12px;border-radius:999px;transition:.15s}
+.chips button:hover{border-color:var(--accent);color:var(--accent)}
+
+.mask{position:fixed;inset:0;background:rgba(15,25,30,.55);backdrop-filter:blur(2px);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+.mask.on{display:flex}
+.modal{background:var(--panel);border-radius:16px;max-width:460px;width:100%;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.28);animation:pop .2s ease}
+@keyframes pop{from{transform:translateY(10px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal .m-head{padding:22px 24px 14px;border-bottom:1px solid var(--line-2)}
+.modal .m-head h2{margin:0;font-size:17px}
+.modal .m-head p{margin:6px 0 0;font-size:12.5px;color:var(--ink-3)}
+.modal .m-body{padding:18px 24px 8px;max-height:52vh;overflow:auto}
+.modal .m-foot{padding:14px 24px 22px;display:grid;gap:10px}
+.modal .m-foot .note{text-align:center;font-size:12px;color:var(--ink-3)}
+
+.guide-hero{display:flex;gap:14px;align-items:center;padding:6px 0 4px}
+.guide-hero .ico{width:52px;height:52px;border-radius:14px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;flex:none}
+.guide-hero p{margin:0;font-size:14px;color:var(--ink);font-weight:500}
+.guide-hero p small{display:block;font-weight:400;color:var(--ink-3);font-size:12.5px;margin-top:2px}
+.guide-list{display:grid;gap:10px;margin:14px 0 4px;padding:0;list-style:none}
+.guide-list li{display:flex;gap:9px;font-size:13.5px;color:var(--ink-2)}
+.guide-list li .ic{width:20px;height:20px;border-radius:6px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px;flex:none;margin-top:1px}
+
+.notice{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.notice li{display:flex;gap:10px;font-size:13.5px;color:var(--ink-2)}
+.notice li b{color:var(--ink);font-weight:600;display:block;font-size:13.5px}
+.notice li .ic{width:20px;height:20px;border-radius:6px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px;flex:none;margin-top:1px}
+.notice li p{margin:0}
+.modal .agree{margin:16px 24px 0;padding:12px 14px;background:var(--accent-soft);border-radius:10px;display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.modal .agree input{margin-top:3px;accent-color:var(--accent)}
+.modal .agree span{font-size:13px;color:var(--ink-2);line-height:1.55}
+.modal .agree span a{color:var(--accent);text-decoration:none}
+
+.tabs{display:flex;gap:6px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:8px 4px 10px;font-size:14px;color:var(--ink-3)}
+.tabs button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:500}
+.meta{font-size:12px;color:var(--ink-3);margin-top:10px;line-height:1.7}
+.meta code{background:var(--line-2);padding:1px 6px;border-radius:5px;font-size:11.5px}
+.badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;background:var(--warn-soft);color:var(--warn);margin-left:6px;vertical-align:middle}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+@media (max-width:700px){.card{grid-template-columns:1fr}.brand{display:none}}
+
+/* ============================================================
+   应用主页（登录成功 / 人脸录入成功后的落地页）
+   中间那块虚线区域是「业务系统挂载位」，现在是占位，
+   后续把 APP_URL 指向真系统地址即可整块替换成 iframe。
+   ============================================================ */
+.app{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;z-index:60;overflow:auto}
+.app.on{display:flex}
+.app-top{height:58px;background:var(--side);color:var(--side-ink);display:flex;align-items:center;justify-content:space-between;padding:0 22px;flex:none}
+.app-top .logo{display:flex;align-items:center;gap:9px;font-size:15px;color:#F2F6F7;font-weight:600}
+.app-top .logo small{font-weight:400;font-size:12px;color:var(--side-ink-2);border-left:1px solid rgba(255,255,255,.15);padding-left:9px;margin-left:3px}
+.app-top .user{display:flex;align-items:center;gap:12px;font-size:13px}
+.app-top .user .who{color:#EAF1F3}
+
+.app-body{flex:1;display:flex;min-height:0}
+.app-side{width:196px;background:var(--panel);border-right:1px solid var(--line);padding:16px 12px;flex:none;display:flex;flex-direction:column;gap:4px}
+.app-side a{display:flex;align-items:center;padding:9px 12px;border-radius:9px;font-size:13.5px;color:var(--ink-2);text-decoration:none}
+.app-side a.on{background:var(--accent-soft);color:var(--accent-dark);font-weight:500}
+.app-side a.off{color:var(--ink-3);cursor:default}
+.app-side a .tag{margin-left:auto;font-size:10.5px;color:var(--ink-3);background:var(--line-2);padding:1px 6px;border-radius:5px}
+.app-side .side-note{margin-top:auto;font-size:11.5px;color:var(--ink-3);padding:10px 12px;line-height:1.6}
+
+.app-main{flex:1;padding:24px 28px 40px;min-width:0}
+.hello h2{margin:0;font-size:19px}
+.hello p{margin:5px 0 0;font-size:13px;color:var(--ink-3)}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 18px}
+.tags span{font-size:12px;padding:5px 11px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--ink-2)}
+.tags span.ok{background:var(--ok-soft);border-color:transparent;color:var(--ok)}
+.tags span.warn{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
+.tags span.mono{font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
+
+.banner{display:none;margin:0 0 16px;padding:11px 15px;border-radius:10px;background:var(--ok-soft);color:var(--ok);font-size:13px;align-items:center;justify-content:space-between;gap:12px}
+.banner.on{display:flex}
+.banner button{border:0;background:transparent;color:inherit;font-size:16px;line-height:1;padding:2px 4px}
+
+.slot{background:var(--panel);border:1.5px dashed var(--line);border-radius:var(--radius);min-height:340px;display:flex;align-items:center;justify-content:center;padding:26px}
+.slot-inner{text-align:center;max-width:540px}
+.slot-ico{width:54px;height:54px;margin:0 auto 13px;border-radius:15px;background:var(--line-2);display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--ink-3)}
+.slot-inner h3{margin:0 0 8px;font-size:15.5px}
+.slot-inner p{margin:0 0 14px;font-size:13px;color:var(--ink-3);line-height:1.75}
+.slot-inner p code{background:var(--line-2);padding:1px 5px;border-radius:4px;font-size:12px}
+.slot-code{display:inline-block;font-family:ui-monospace,Consolas,monospace;font-size:12px;background:var(--line-2);color:var(--ink-2);padding:8px 14px;border-radius:8px}
+.slot iframe{width:100%;min-height:340px;height:100%;border:0;border-radius:10px;display:block}
+
+.sec{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+.sec h4{margin:0 0 12px;font-size:13.5px;color:var(--ink-2);font-weight:600}
+.sec-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.sec-row b{font-size:13.5px}
+.sec-row p{margin:3px 0 0;font-size:12.5px;color:var(--ink-3)}
+.mini{height:32px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;color:var(--ink-2);flex:none;transition:.15s}
+.mini:hover{border-color:var(--accent);color:var(--accent)}
+.mini.top{background:transparent;border-color:rgba(255,255,255,.25);color:var(--side-ink)}
+.mini.top:hover{border-color:var(--accent);color:#8FD0C8}
+.mini.danger{border-color:transparent;color:var(--danger);background:var(--danger-soft)}
+.mini.danger:hover{background:#F6DEDE;color:var(--danger)}
+@media (max-width:760px){.app-side{display:none}.app-main{padding:18px 16px 32px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <aside class="brand">
+      <div class="logo">
+        <svg width="30" height="30" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#2F7D75"/><path d="M9 22V10l7 6 7-6v12" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h1>景枢知途</h1>
+      </div>
+      <div class="sub">求职者端 · 登录</div>
+      <div class="slogan">刷脸秒进，为每次求职冲刺省下 10 秒钟</div>
+      <ul class="feat">
+        <li><i></i>活体与比对一次云调用完成</li>
+        <li><i></i>比对全程服务端，前端拿不到特征</li>
+        <li><i></i>录入前需单独授权，独立勾选</li>
+        <li><i></i>不录入也不影响密码登录</li>
+      </ul>
+      <div class="foot">当前 Provider：<span id="providerTag">检测中…</span></div>
+    </aside>
+
+    <main class="main">
+      <!-- 面板 1：登录 -->
+      <div class="panel on" id="panel1">
+        <div class="tabs">
+          <button class="on" id="tabPwd" onclick="switchMode('pwd')">密码登录</button>
+          <button id="tabFace" onclick="switchMode('face')">刷脸登录</button>
+        </div>
+
+        <div id="pwdBox">
+          <h2 class="title">欢迎回来</h2>
+          <p class="desc">登录后即可开启人脸登录，下次刷脸秒进</p>
+          <div class="form">
+            <div class="field">
+              <label>用户名</label>
+              <input type="text" id="accInput" placeholder="demo" autocomplete="username">
+            </div>
+            <div class="field">
+              <label>密码</label>
+              <input type="password" id="pwdInput" placeholder="demo123456" autocomplete="current-password">
+            </div>
+            <button class="btn" id="loginBtn" onclick="doLogin()">登 录</button>
+          </div>
+          <div class="meta">
+            演示账号：<code>demo</code> / <code>demo123456</code>（首次打开自动创建）
+            · <a href="javascript:;" onclick="refreshProvider()" style="color:var(--accent)">刷新服务状态</a>
+          </div>
+        </div>
+
+        <div id="faceBox" style="display:none">
+          <h2 class="title">刷脸登录</h2>
+          <p class="desc">输入用户名后，对着摄像头完成一次活体录制</p>
+          <div class="form">
+            <div class="field">
+              <label>用户名</label>
+              <input type="text" id="faceUserInput" placeholder="demo" autocomplete="username">
+            </div>
+          </div>
+          <button class="btn" id="faceLoginBtn" style="margin-top:16px" onclick="doFaceLogin()">开始刷脸</button>
+          <div class="meta">一次云调用同时完成「活体检测」和「与录入照比对」。</div>
+        </div>
+      </div>
+
+      <!-- 面板 2：人脸采集 -->
+      <div class="panel" id="panel2">
+        <h2 class="title">人脸录入</h2>
+        <p class="desc">请正对屏幕，完成活体录制后保存特征</p>
+        <div class="stage">
+          <video id="cam" autoplay muted playsinline></video>
+          <div class="grid"></div>
+          <div class="placeholder" id="placeholder"><div id="pose">👤</div>点击「开始采集」开启摄像头</div>
+          <div class="frame" id="frame"><i></i><i></i></div>
+          <div class="rec" id="rec"><b></b>录制中 <span id="recTime">3</span>s</div>
+          <div class="hint" id="stageHint">点击「开始采集」</div>
+        </div>
+        <div class="status" id="status"></div>
+        <div class="actions">
+          <button class="btn" id="capBtn" onclick="startCapture()">开始采集</button>
+          <button class="btn ghost" onclick="cancelCapture()">取消</button>
+        </div>
+      </div>
+
+      <!-- 面板 3：完成 -->
+      <div class="panel" id="panel3">
+        <h2 class="title" id="doneTitle">录入成功</h2>
+        <div class="done-box">
+          <div class="big" id="doneIcon">✅</div>
+          <h3 id="doneH3">人脸已录入，下次刷脸秒进</h3>
+          <p id="doneP">已保存特征模板并回写账号</p>
+          <p style="color:var(--ink-3);font-size:12.5px" id="doneMeta"></p>
+        </div>
+        <div class="status show ok" id="doneStatus">原始帧画面已即时销毁，未落库、未缓存。</div>
+        <div class="actions">
+          <button class="btn" onclick="backToLogin()">返回首页</button>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ============================================================
+     应用主页：密码登录成功（已绑定）或人脸录入成功后进入
+     后续扫脸登录也直接落到这里。中间虚线区域是占位，
+     接真系统时把 APP_URL 填上即可
+     ============================================================ -->
+<div class="app" id="appShell">
+  <div class="app-top">
+    <div class="logo">
+      <svg width="26" height="26" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#2F7D75"/><path d="M9 22V10l7 6 7-6v12" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      景枢知途<small>求职者端</small>
+    </div>
+    <div class="user">
+      <span class="who" id="appWho">—</span>
+      <button class="mini top" onclick="doLogout()">退出登录</button>
+    </div>
+  </div>
+
+  <div class="app-body">
+    <nav class="app-side">
+      <a class="on" href="javascript:;">工作台</a>
+      <a class="off" href="javascript:;">我的简历<span class="tag">待接入</span></a>
+      <a class="off" href="javascript:;">投递记录<span class="tag">待接入</span></a>
+      <a class="off" href="javascript:;">消息<span class="tag">待接入</span></a>
+      <div class="side-note">左侧导航为占位，接入主系统后由其路由接管。</div>
+    </nav>
+
+    <main class="app-main">
+      <div class="banner" id="appBanner">
+        <span id="appBannerText"></span>
+        <button onclick="$('appBanner').classList.remove('on')" aria-label="关闭">×</button>
+      </div>
+
+      <div class="hello">
+        <h2 id="appHello">欢迎回来</h2>
+        <p id="appSub">这里之后是业务系统主页</p>
+      </div>
+
+      <div class="tags">
+        <span class="ok" id="tagFace">人脸登录已开启</span>
+        <span id="tagMethod">本次：密码登录</span>
+        <span id="tagTime">—</span>
+        <span class="mono" id="tagProvider">provider</span>
+      </div>
+
+      <!-- ★ 业务系统挂载位（预留空白） -->
+      <section class="slot" id="appSlot"></section>
+
+      <section class="sec">
+        <h4>账号与安全</h4>
+        <div class="sec-row">
+          <div>
+            <b>人脸快捷登录</b>
+            <p id="secFaceDesc">—</p>
+          </div>
+          <button class="mini danger" id="secFaceBtn" onclick="onFaceAction()">关闭人脸登录</button>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- 弹窗 1：引导 -->
+<div class="mask" id="guideMask">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="m-head">
+      <h2>开启人脸登录</h2>
+      <p>登录成功，为你推荐一个更快的登录方式</p>
+    </div>
+    <div class="m-body">
+      <div class="guide-hero">
+        <div class="ico">
+          <svg width="28" height="28" viewBox="0 0 32 32"><path d="M16 6c4.4 0 8 3.6 8 8 0 3.1-1.8 5.9-4.4 7.1.3.9.8 1.7 1.5 2.4H10.9c.7-.7 1.2-1.5 1.5-2.4C9.8 19.9 8 17.1 8 14c0-4.4 3.6-8 8-8z" fill="#2F7D75"/><rect x="6" y="23" width="20" height="2.4" rx="1.2" fill="#2F7D75"/></svg>
+        </div>
+        <p>下次登录刷脸秒进<small>免输密码，更快捷</small></p>
+      </div>
+      <ul class="guide-list">
+        <li><span class="ic">✓</span>仅存人脸特征模板，不存原始照片/视频</li>
+        <li><span class="ic">✓</span>活体与比对一次调用完成，安全可靠</li>
+        <li><span class="ic">✓</span>可随时在「账号安全」中一键关闭</li>
+      </ul>
+    </div>
+    <div class="m-foot">
+      <button class="btn" onclick="goConsent()">立即开启</button>
+      <button class="btn ghost" onclick="skipGuide()">暂不开启</button>
+      <div class="note">暂不开启也不影响本次登录</div>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 2：单独同意 -->
+<div class="mask" id="consentMask">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+    <div class="m-head">
+      <h2 id="consentTitle">人脸信息采集授权</h2>
+      <p>人脸属于敏感个人信息，需取得你的单独同意后方可采集</p>
+    </div>
+    <div class="m-body">
+      <ul class="notice">
+        <li><span class="ic">用</span><div><b>用途</b><p>仅用于人脸快捷登录，不用于其他任何用途</p></div></li>
+        <li><span class="ic">存</span><div><b>存储方式</b><p>服务端保存人脸模板；原始视频不落库</p></div></li>
+        <li><span class="ic">期</span><div><b>保存期限</b><p>仅在开通期间保存，解绑后即删除</p></div></li>
+        <li><span class="ic">解</span><div><b>可随时解绑</b><p>可在「账号安全」中一键删除人脸模板</p></div></li>
+        <li><span class="ic">否</span><div><b>不提供的后果</b><p>不提供人脸，仍可使用密码登录，功能不受影响</p></div></li>
+      </ul>
+      <label class="agree">
+        <input type="checkbox" id="agreeBox" onchange="syncAgree()">
+        <span>我已阅读并同意以上内容，同意采集我的<b>人脸信息</b>用于快捷登录（可随时撤回）。详见<a href="javascript:;">《人脸信息处理规则》</a></span>
+      </label>
+    </div>
+    <div class="m-foot">
+      <button class="btn" id="agreeBtn" disabled onclick="confirmConsent()">同意并开始采集</button>
+      <button class="btn ghost" onclick="declineConsent()">暂不录入</button>
+      <div class="note">不同意不影响你使用密码等其他方式登录</div>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 3：刷脸录制 -->
+<div class="mask" id="loginMask">
+  <div class="modal" style="max-width:420px">
+    <div class="m-head">
+      <h2>刷脸登录</h2>
+      <p id="loginWho">请正对摄像头，录制 3 秒</p>
+    </div>
+    <div class="m-body">
+      <div class="stage" style="aspect-ratio:4/3">
+        <video id="loginCam" autoplay muted playsinline></video>
+        <div class="grid"></div>
+        <div class="placeholder" id="loginPlaceholder"><div>👤</div>准备中…</div>
+        <div class="frame on" id="loginFrame"><i></i><i></i></div>
+        <div class="rec" id="loginRec"><b></b>录制中 <span id="loginRecTime">3</span>s</div>
+        <div class="hint" id="loginHint">正在开启摄像头…</div>
+      </div>
+      <div class="status" id="loginStatus" style="margin-top:12px"></div>
+    </div>
+    <div class="m-foot">
+      <button class="btn" id="loginOkBtn" onclick="confirmFaceLogin()" style="display:none">开始录制</button>
+      <button class="btn ghost" onclick="closeLoginMask()">取消</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   配置：同源部署时留空即可（页面由 FastAPI 直接返回）。
+   如果单独用 file:// 或别的端口打开页面，把这里改成后端实际端口，
+   例如 'http://127.0.0.1:8010'（端口以 face-python-sdk-demo/.env 的 PORT 为准）
+   ============================================================ */
+const API_BASE = (location.protocol === 'file:') ? 'http://127.0.0.1:8010' : '';
+// 静默活体要求视频 >= 2 秒，建议 4~6 秒更稳，避免 SilentTooShort/SilentThreshold
+const RECORD_MS = 5000;
+
+/* 接入真系统时改这里：填上主系统地址，主页中间那块会自动变成 iframe。
+   留空 → 显示「业务系统挂载位」占位说明。 */
+const APP_URL = '';
+
+/* 会话令牌：只接受真正的字符串 token。
+   历史 bug：失败请求曾把字符串 "undefined" 写进 localStorage，
+   导致刷新后带着 token=undefined 去请求。这里统一清洗掉。 */
+function readToken(){
+  const t = localStorage.getItem('face_token');
+  if(!t || t === 'undefined' || t === 'null'){
+    localStorage.removeItem('face_token');
+    return '';
+  }
+  return t;
+}
+function saveToken(t){
+  if(typeof t === 'string' && t && t !== 'undefined' && t !== 'null'){
+    state.token = t;
+    localStorage.setItem('face_token', t);
+    return true;
+  }
+  state.token = '';
+  localStorage.removeItem('face_token');
+  return false;
+}
+
+const state = {
+  token: readToken(),
+  profile: null,
+  provider: 'unknown',
+  merged: false,
+  stream: null,
+  recorder: null,
+  chunks: [],
+  photoBlob: null,
+  videoBlob: null,
+  loginVideoBlob: null,
+};
+
+/* ------------------------- 通用工具 ------------------------- */
+
+function $(id){ return document.getElementById(id); }
+
+function switchPanel(n){
+  [1,2,3].forEach(i=>$('panel'+i).classList.toggle('on', i===n));
+}
+function showMask(id,on){ $(id).classList.toggle('on', on); }
+
+function setStatus(el, type, text){
+  const s = typeof el === 'string' ? $(el) : el;
+  s.className = 'status show ' + (type||'info');
+  s.innerHTML = text;
+}
+function hideStatus(el){
+  const s = typeof el === 'string' ? $(el) : el;
+  s.className = 'status'; s.innerHTML = '';
+}
+
+// 拍照：从 video 元素抓一帧
+function grabFrame(video, type='image/jpeg', q=0.92){
+  const w = video.videoWidth, h = video.videoHeight;
+  if(!w || !h) return Promise.reject(new Error('摄像头画面还没准备好'));
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  // 镜像回来，让画面和用户看到的一致
+  const ctx = canvas.getContext('2d');
+  ctx.translate(w, 0); ctx.scale(-1, 1);
+  ctx.drawImage(video, 0, 0, w, h);
+  return new Promise(res => canvas.toBlob(b => res(b), type, q));
+}
+
+// 摄像头开关
+async function openCamera(videoEl){
+  if(state.stream){
+    videoEl.srcObject = state.stream;
+    await videoEl.play().catch(()=>{});
+    return state.stream;
+  }
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+    audio: false,
+  });
+  state.stream = stream;
+  videoEl.srcObject = stream;
+  await videoEl.play().catch(()=>{});
+  return stream;
+}
+function closeCamera(){
+  if(state.stream){
+    state.stream.getTracks().forEach(t=>t.stop());
+    state.stream = null;
+  }
+}
+
+// 录制：返回 video/webm Blob
+function recordFor(ms, onTick){
+  const stream = state.stream;
+  if(!stream) return Promise.reject(new Error('摄像头未开启'));
+  // ★ 顺序很重要：百度视频活体只吃 h264/mp4，webm(VP8/VP9) 大概率解析失败。
+  //   新版 Chrome/Edge 已支持录 mp4，优先它；实在不支持才退回 webm。
+  const cands = [
+    'video/mp4;codecs=avc1.42E01E',
+    'video/mp4;codecs=h264',
+    'video/mp4',
+    'video/webm;codecs=h264',
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8,opus',
+    'video/webm'
+  ];
+  let mime = '';
+  for(const c of cands){
+    try{ if(MediaRecorder.isTypeSupported(c)){ mime = c; break; } }catch(e){}
+  }
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 1200000 } : {});
+  const chunks = [];
+  rec.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
+  return new Promise((resolve, reject) => {
+    rec.onerror = e => reject(e);
+    rec.onstop = () => resolve(new Blob(chunks, { type: mime || 'video/webm' }));
+    rec.start(200);
+    const started = Date.now();
+    const timer = setInterval(()=>{
+      const left = Math.max(0, Math.ceil((ms - (Date.now()-started))/1000));
+      onTick && onTick(left);
+      if(Date.now() - started >= ms){
+        clearInterval(timer);
+        if(rec.state !== 'inactive') rec.stop();
+      }
+    }, 200);
+    setTimeout(()=>{ if(rec.state !== 'inactive') rec.stop(); }, ms + 800);
+  });
+}
+
+// 统一请求
+async function api(path, options){
+  const res = await fetch(API_BASE + path, options);
+  let data = null;
+  try { data = await res.json(); } catch(e) { /* 非 JSON */ }
+  if(!res.ok){
+    const msg = (data && (data.detail || data.message)) || ('请求失败 HTTP ' + res.status);
+    const err = new Error(msg);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+function form(obj){
+  const fd = new FormData();
+  Object.entries(obj).forEach(([k,v])=>{ if(v !== undefined && v !== null) fd.append(k, v); });
+  return fd;
+}
+/* 后端「业务失败」统一是 HTTP 200 + {ok:false, stage, error_code}。
+   只看 HTTP 状态码会把失败当成功 —— 之前刷脸失败就这样把 undefined
+   存成了 token，接着录入就报「缺少字段 token」。所有写操作都必须过这一关。 */
+function mustOk(r){
+  if(r && r.ok === false){
+    const err = new Error(r.message || r.detail || '处理未通过');
+    err.status = 200;
+    err.data = r;
+    throw err;
+  }
+  return r;
+}
+function friendlyError(e){
+  if(e.status === 401 && /登录已失效/.test(e.message||'')) return '登录已失效，请重新用密码登录';
+  return e.message || '网络异常';
+}
+
+/* ------------------------- 启动 ------------------------- */
+
+async function refreshProvider(){
+  try{
+    const h = await api('/health');
+    state.provider = h.provider;
+    state.providerName = h.provider_display || h.provider;
+    state.merged = !!h.merged_call;
+    $('providerTag').textContent = state.providerName;
+    $('providerTag').className = h.provider === 'mock' ? 'badge' : 'badge ok';
+  }catch(e){
+    $('providerTag').textContent = '后端未启动';
+    $('providerTag').className = 'badge';
+  }
+}
+
+async function bootstrap(){
+  await refreshProvider();
+  try{
+    const seeded = await api('/api/v1/demo/seed', { method: 'POST' });
+    if(seeded.created){
+      $('accInput').value = seeded.username;
+      $('faceUserInput').value = seeded.username;
+    }
+  }catch(e){ /* 后端没起时静默 */ }
+  if(state.token){
+    try{
+      const p = await api('/api/v1/auth/profile?token=' + encodeURIComponent(state.token));
+      state.profile = p.profile;
+      // 已有有效会话：直接落到主页（刷新页面不该被踢回登录页）
+      enterApp('resume');
+    }catch(e){
+      state.token = ''; localStorage.removeItem('face_token');
+    }
+  }
+}
+
+/* ------------------------- 1. 密码登录 ------------------------- */
+
+function switchMode(mode){
+  $('tabPwd').classList.toggle('on', mode === 'pwd');
+  $('tabFace').classList.toggle('on', mode === 'face');
+  $('pwdBox').style.display = mode === 'pwd' ? '' : 'none';
+  $('faceBox').style.display = mode === 'face' ? '' : 'none';
+  $('accInput').parentElement.parentElement.nextElementSibling;
+}
+
+async function doLogin(){
+  const a = $('accInput').value.trim();
+  const p = $('pwdInput').value;
+  if(!a || !p){ alert('请输入账号和密码'); return; }
+  const btn = $('loginBtn');
+  btn.disabled = true; btn.textContent = '登录中…';
+  try{
+    const r = await api('/api/v1/auth/login', { method:'POST', body: form({ username: a, password: p }) });
+    if(!saveToken(r.token)) throw new Error('登录返回的 token 无效，请重试');
+    state.profile = r.profile;
+    $('faceUserInput').value = a;
+    // 已经开过人脸的：直接进主页，不打断；没开过的才走引导
+    if(r.profile.face_bound) enterApp('password');
+    else showMask('guideMask', true);
+  }catch(e){
+    alert(friendlyError(e));
+  }finally{
+    btn.disabled = false; btn.textContent = '登 录';
+  }
+}
+
+/* ------------------------- 2. 引导 / 同意 ------------------------- */
+
+function goConsent(){
+  hideApp();                     // 从主页点「立即开启」时，先把主页收起来
+  showMask('guideMask', false);
+  showMask('consentMask', true);
+}
+function skipGuide(){
+  showMask('guideMask', false);
+  enterApp('password');
+}
+function syncAgree(){ $('agreeBtn').disabled = !$('agreeBox').checked; }
+function confirmConsent(){
+  showMask('consentMask', false);
+  $('agreeBox').checked = false; syncAgree();
+  hideApp();
+  switchPanel(2);
+  hideStatus('status');
+  $('stageHint').textContent = '点击「开始采集」';
+}
+function declineConsent(){
+  showMask('consentMask', false);
+  enterApp('password');
+}
+
+/* ------------------------- 3. 采集 + 录入 ------------------------- */
+
+function cancelCapture(){
+  closeCamera();
+  $('cam').classList.remove('on');
+  $('placeholder').style.display = '';
+  $('frame').classList.remove('on');
+  $('rec').classList.remove('on');
+  const b = $('capBtn'); b.disabled = false; b.textContent = '开始采集';
+  $('stageHint').textContent = '已取消';
+  hideStatus('status');
+}
+
+async function startCapture(){
+  const btn = $('capBtn');
+  // 动手采集之前先确认登录态：没有 token 就永远不该发 bind
+  if(!state.token){
+    closeCamera();
+    backToLogin();
+    setStatus('status', 'danger', '❌ 登录已失效，请先用密码登录，再开启人脸登录');
+    return;
+  }
+  btn.disabled = true; btn.textContent = '准备中…';
+  hideStatus('status');
+  try{
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      throw new Error('当前页面不是 https 或 localhost，浏览器禁止访问摄像头。请用 http://127.0.0.1:8010 打开。');
+    }
+    $('stageHint').textContent = '正在请求摄像头权限…';
+    await openCamera($('cam'));
+    $('cam').classList.add('on');
+    $('placeholder').style.display = 'none';
+    $('frame').classList.add('on');
+
+    await new Promise(r=>setTimeout(r, 700));  // 等曝光稳定
+    $('stageHint').textContent = '保持正脸，不要遮挡…';
+    btn.textContent = '拍照中…';
+    state.photoBlob = await grabFrame($('cam'));
+
+    $('stageHint').textContent = '录制中：保持正脸、自然眨眼（静默活体，无需做特定动作）';
+    $('rec').classList.add('on');
+    state.videoBlob = await recordFor(RECORD_MS, (left)=>{ $('recTime').textContent = left; });
+    $('rec').classList.remove('on');
+
+    if(!state.videoBlob || state.videoBlob.size < 2000){
+      throw new Error('录制内容过短，请重试');
+    }
+
+    btn.textContent = '提交中…';
+    $('stageHint').textContent = '正在上传并校验（活体 + 一致性 + 入库）…';
+    setStatus('status', 'info',
+      `已采集：照片 ${(state.photoBlob.size/1024).toFixed(0)}KB · 视频 ${(state.videoBlob.size/1024).toFixed(0)}KB<br>正在调用后端…`);
+
+    const r = mustOk(await api('/api/v1/face/bind', {
+      method: 'POST',
+      body: form({ token: state.token, image: state.photoBlob, video: state.videoBlob }),
+    }));
+    closeCamera();
+    // 重新拉一次档案：模板号脱敏、last_login 等由后端统一给出，避免前端拼错
+    try{
+      const p = await api('/api/v1/auth/profile?token=' + encodeURIComponent(state.token));
+      state.profile = p.profile;
+    }catch(e){
+      if(state.profile) state.profile.face_bound = true;
+    }
+    // 录入成功 → 直接进主页（用户拿到的第一个「登录后页面」）
+    enterApp('bind');
+  }catch(e){
+    closeCamera();
+    $('rec').classList.remove('on');
+    btn.disabled = false; btn.textContent = '重试';
+    // 登录态没了：直接回登录页，别让人对着采集页反复重试
+    if(e.status === 401){
+      state.token = ''; localStorage.removeItem('face_token');
+      backToLogin();
+      setStatus('status', 'danger', '❌ ' + friendlyError(e));
+      return;
+    }
+    $('stageHint').textContent = '本次未通过';
+    setStatus('status', 'danger', '❌ ' + friendlyError(e));
+    if(e.data && e.data.stage){
+      setStatus('status', 'danger',
+        `❌ <b>${stageName(e.data.stage)}</b>：${friendlyError(e)}<br><span style="opacity:.75">错误码 ${e.data.error_code}</span>`);
+    }
+  }
+}
+
+function stageName(s){
+  return ({ detect:'质量检查', liveness:'活体/一致性', liveness_silent:'静默活体（防翻拍）',
+            bind:'入库', precheck:'前置检查',
+            compare:'比对', dispatch:'参数' })[s] || s;
+}
+
+function showDone(icon, h3, p, meta, statusText, type){
+  $('doneIcon').textContent = icon;
+  $('doneH3').textContent = h3;
+  $('doneP').textContent = p || '';
+  $('doneMeta').textContent = meta || '';
+  const st = $('doneStatus');
+  st.className = 'status show ' + (type || 'ok');
+  st.textContent = statusText || '';
+  switchPanel(3);
+}
+
+function backToLogin(){
+  closeCamera();
+  switchPanel(1);
+  $('placeholder').style.display = '';
+  $('frame').classList.remove('on');
+  $('cam').classList.remove('on');
+  const b = $('capBtn'); b.disabled = false; b.textContent = '开始采集';
+  hideStatus('status');
+  switchMode(state.profile && state.profile.face_bound ? 'face' : 'pwd');
+  if(state.profile && state.profile.face_bound){
+    $('faceUserInput').value = state.profile.username;
+  }
+}
+
+/* ------------------------- 4. 刷脸登录 ------------------------- */
+
+let loginTimer = null;
+async function doFaceLogin(){
+  const u = $('faceUserInput').value.trim();
+  if(!u){ alert('请输入用户名'); return; }
+  showMask('loginMask', true);
+  $('loginWho').textContent = '账号：' + u;
+  $('loginStatus').className = 'status';
+  $('loginOkBtn').style.display = 'none';
+  $('loginPlaceholder').style.display = '';
+  $('loginFrame').classList.add('on');
+  $('loginRec').classList.remove('on');
+  $('loginHint').textContent = '正在开启摄像头…';
+  try{
+    await openCamera($('loginCam'));
+    $('loginCam').classList.add('on');
+    $('loginPlaceholder').style.display = 'none';
+    $('loginHint').textContent = '请正对摄像头';
+    const b = $('loginOkBtn');
+    b.style.display = ''; b.disabled = false; b.textContent = '开始录制';
+  }catch(e){
+    $('loginHint').textContent = '摄像头开启失败';
+    setStatus('loginStatus', 'danger', '❌ ' + friendlyError(e));
+  }
+}
+
+async function confirmFaceLogin(){
+  const u = $('faceUserInput').value.trim();
+  const b = $('loginOkBtn');
+  b.disabled = true; b.textContent = '录制中…';
+  $('loginHint').textContent = '请保持正脸、自然眨眼（静默活体，无需做特定动作）';
+  $('loginRec').classList.add('on');
+  try{
+    state.loginVideoBlob = await recordFor(RECORD_MS, (left)=>{ $('loginRecTime').textContent = left; });
+  }catch(e){
+    $('loginRec').classList.remove('on');
+    b.disabled = false; b.textContent = '重试';
+    setStatus('loginStatus', 'danger', '❌ 录制失败：' + friendlyError(e));
+    return;
+  }
+  $('loginRec').classList.remove('on');
+  b.textContent = '校验中…';
+  $('loginHint').textContent = '正在校验活体与比对（一次云调用）…';
+  setStatus('loginStatus', 'info', `视频 ${(state.loginVideoBlob.size/1024).toFixed(0)}KB 已录制，正在提交…`);
+
+  try{
+    const r = mustOk(await api('/api/v1/face/login', {
+      method: 'POST',
+      body: form({ username: u, video: state.loginVideoBlob }),
+    }));
+    if(!saveToken(r.token)) throw new Error('登录返回的 token 无效，请重试');
+    state.profile = r.profile;
+    closeLoginMask(true);
+    // 刷脸成功直接进主页
+    enterApp('face');
+  }catch(e){
+    b.disabled = false; b.textContent = '重新录制';
+    const d = e.data || {};
+    if(d.error_code){
+      setStatus('loginStatus', 'danger',
+        `❌ <b>${stageName(d.stage)}</b>：${friendlyError(e)}<br><span style="opacity:.75">错误码 ${d.error_code}</span>`);
+    }else{
+      setStatus('loginStatus', 'danger', '❌ ' + friendlyError(e));
+    }
+  }
+}
+
+function closeLoginMask(keepCamera){
+  if(!keepCamera) closeCamera();
+  showMask('loginMask', false);
+  $('loginCam').classList.remove('on');
+  $('loginRec').classList.remove('on');
+}
+
+/* ------------------------- 5. 应用主页（登录后落地 · 占位待接真系统） ------------------------- */
+
+const METHOD_TEXT = {
+  password: '密码登录', face: '刷脸登录',
+  bind: '刚开启人脸登录', resume: '已恢复登录态', logout: '已退出'
+};
+
+function fmtTs(ts){
+  if(!ts) return '—';
+  const d = new Date(ts * 1000);
+  const p = n => String(n).padStart(2, '0');
+  return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function hideApp(){
+  $('appShell').classList.remove('on');
+  document.querySelector('.wrap').style.display = '';
+}
+
+/* 三条路径都汇到这里：密码登录已绑定 / 人脸录入成功 / 刷脸登录成功 */
+function enterApp(method){
+  // 兜底：没有 token 就不是真的登录成功。宁可在登录页报错，
+  // 也不要进一个"假主页"（之前刷脸失败就是这样进的主页，还带着 undefined token）
+  if(!state.token){
+    hideApp();
+    switchPanel(1);
+    switchMode('pwd');
+    setStatus('status', 'danger', '❌ 登录已失效，请重新登录');
+    return;
+  }
+  closeCamera();
+  ['guideMask','consentMask','loginMask'].forEach(id => showMask(id, false));
+  document.querySelector('.wrap').style.display = 'none';
+  $('appShell').classList.add('on');
+  renderApp(method);
+  window.scrollTo(0, 0);
+}
+
+function renderApp(method){
+  const p = state.profile || {};
+  const name = p.display_name || p.username || '用户';
+  const bound = !!p.face_bound;
+
+  $('appWho').textContent = name;
+  $('appHello').textContent = '欢迎回来，' + name;
+  if(method) $('tagMethod').textContent = '本次：' + (METHOD_TEXT[method] || '已登录');
+
+  const last = p.last_login;
+  $('tagTime').textContent = last ? ('登录时间 ' + fmtTs(last.at)) : '—';
+  $('tagProvider').textContent = state.providerName || state.provider || 'provider';
+
+  const tf = $('tagFace');
+  tf.textContent = bound ? '人脸登录已开启' : '人脸登录未开启';
+  tf.className = bound ? 'ok' : 'warn';
+
+  $('secFaceDesc').textContent = bound
+    ? `已开启 · 模板 ${p.template_id || '—'} · ${p.model_version || ''}`
+    : '未开启，下次仍需输入密码';
+
+  const btn = $('secFaceBtn');
+  btn.textContent = bound ? '关闭人脸登录' : '立即开启';
+  btn.className = 'mini' + (bound ? ' danger' : '');
+
+  $('appSub').textContent = bound
+    ? '下次可以直接刷脸进入，也可以继续用密码登录。'
+    : '还没有开启人脸登录，可在下方「账号与安全」里开启。';
+
+  // 只在「刚录入成功」那一次提示，避免每次进主页都弹
+  if(method === 'bind'){
+    $('appBannerText').textContent = '🎉 人脸已开启，下次登录可以直接刷脸进入。';
+    $('appBanner').classList.add('on');
+  }
+
+  mountApp(APP_URL);
+}
+
+/* 业务系统挂载点：填了 url 就变成 iframe，留空就是占位说明 */
+function mountApp(url){
+  const slot = $('appSlot');
+  if(url){
+    slot.innerHTML = `<iframe src="${url}" title="景枢知途 · 求职者端" referrerpolicy="no-referrer"></iframe>`;
+    return;
+  }
+  slot.innerHTML = `
+    <div class="slot-inner">
+      <div class="slot-ico">▦</div>
+      <h3>业务系统挂载位（预留空白）</h3>
+      <p>这块区域留给「景枢知途 · 求职者端」主系统。登录态已在当前页面建立，
+         接入时把页面顶部的 <code>APP_URL</code> 改成真实地址，或调用
+         <code>mountApp(url)</code> 动态挂载即可。</p>
+      <div class="slot-code">mountApp('https://your-app.example.com')</div>
+    </div>`;
+}
+window.mountApp = mountApp;
+window.enterApp = enterApp;
+
+async function doLogout(){
+  const t = state.token;
+  state.token = ''; state.profile = null;
+  localStorage.removeItem('face_token');
+  if(t){
+    try{ await api('/api/v1/auth/logout', { method:'POST', body: form({ token: t }) }); }catch(e){}
+  }
+  hideApp();
+  switchPanel(1);
+  switchMode('pwd');
+  $('pwdInput').value = '';
+  $('accInput').value = '';
+  $('appBanner').classList.remove('on');
+}
+
+/* 账号与安全里那颗按钮：已开启则解绑，未开启则走引导+同意 */
+async function onFaceAction(){
+  const bound = state.profile && state.profile.face_bound;
+  if(!bound){ showMask('guideMask', true); return; }
+  if(!confirm('关闭后需要重新录入才能刷脸登录，确定关闭吗？')) return;
+  if(!state.token){ doLogout(); return; }
+  try{
+    const r = mustOk(await api('/api/v1/face/unbind', {
+      method:'POST', body: form({ token: state.token })
+    }));
+    state.profile = r.profile || Object.assign({}, state.profile, { face_bound:false });
+    renderApp(null);
+    $('appBannerText').textContent = '已关闭人脸登录，之后需用密码登录。';
+    $('appBanner').classList.add('on');
+  }catch(e){
+    if(e.status === 401){ doLogout(); return; }
+    alert(friendlyError(e));
+  }
+}
+
+/* ------------------------- 启动 ------------------------- */
+bootstrap();
+</script>
+</body>
+</html>

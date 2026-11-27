@@ -1,0 +1,23 @@
+# 本地 Mock demo 只需服务端三项依赖；云 Provider 按需装
+
+# ---- 服务端 ----
+fastapi>=0.110.0
+uvicorn>=0.29.0
+python-multipart>=0.0.9
+
+# ---- HTTP Provider（百度 / 微信都用它）----
+requests>=2.31.0
+
+# ---- 腾讯云 Provider ----
+# ⚠️ 清华镜像没有这些包，安装时必须显式指定官方源：
+#   pip install -i https://pypi.org/simple tencentcloud-sdk-python-common \
+#       tencentcloud-sdk-python-faceid tencentcloud-sdk-python-iai
+#
+# 或者装全量包（体积大）：
+#   tencentcloud-sdk-python>=3.0.0
+tencentcloud-sdk-python-common>=3.0.190
+tencentcloud-sdk-python-faceid>=3.0.190
+tencentcloud-sdk-python-iai>=3.0.190
+
+# ---- 脚本依赖（scripts/prep_image.py 压图用）----
+pillow>=10.0.0
