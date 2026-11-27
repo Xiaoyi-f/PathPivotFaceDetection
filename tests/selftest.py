@@ -136,8 +136,9 @@ def main() -> int:
     d2 = svc.verify_capture(img_a2)
     check(d2["error_code"] == "INVALID_PARAM", "既无 template 也无 user_id -> INVALID_PARAM")
     d3 = svc.verify_capture(img_a2, user_id="u1", reference_image=img_a)
-    check("path" in d3 and d3["path"] == "template_hosting",
-          "带基准照 -> 走 template_hosting 路径", f"ok={d3['ok']}")
+    check("path" in d3 and d3["path"] == "merged_compare",
+          "带基准照 -> 走 merged_compare（活体+比对合并一次调用）", f"ok={d3['ok']}")
+    check("similarity" in d3, "verify_capture 回传 similarity（供审计，不进响应）")
 
     # ---------- 5. 存储层 ----------
     print("\n[5] SQLite 持久化")
@@ -152,7 +153,7 @@ def main() -> int:
     check(st.get_ref_image("u_test") == img_a, "基准照可写入并读回")
     st.upsert_template("u_test", "tpl_y", "v2", provider, img_b)
     check(st.get_template("u_test").template_id == "tpl_y", "重复录入是 upsert 不是报错")
-    st.audit("login", "u_test", provider, path="template_hosting",
+    st.audit("login", "u_test", provider, path="merged_compare",
              matched=True, error_code="OK", similarity=0.97, latency_ms=512)
     check(len(st.recent_audit(5)) == 1, "审计写入成功")
     check(st.delete_template("u_test") is True, "解绑删除成功")

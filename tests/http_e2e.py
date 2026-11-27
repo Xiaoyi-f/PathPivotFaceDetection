@@ -112,7 +112,7 @@ s, l1 = post(
 _report(s == 200 and l1.get("ok"), "刷脸登录成功",
         f"path={l1.get('path')} {l1.get('latency_ms')}ms"
         if l1.get("ok") else f"{s} {l1.get('error_code')} {l1.get('message')}")
-_report(l1.get("path") == "template_hosting", "走的是 template_hosting 合并路径")
+_report(l1.get("path") == "merged_compare", "走的是 merged_compare 合并路径")
 _report("similarity" not in json.dumps(l1), "登录响应不含 similarity（红线）")
 new_tok = l1.get("token", "")
 

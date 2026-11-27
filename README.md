@@ -9,6 +9,7 @@
 ## 目录
 
 - [一分钟跑起来](#一分钟跑起来)
+- [实测状态](#实测状态2026-11-27-核对)
 - [核心设计：为什么是单次调用](#核心设计为什么是单次调用)
 - [百度 Provider](#百度-providerface_providerbaidu已真实调通)
 - [完整链路时序](#完整链路时序)
@@ -43,6 +44,26 @@ start.bat
 > 直接 `file://` 打开会拿不到摄像头权限。
 
 切真实腾讯云：看 [docs/腾讯云接入.md](docs/腾讯云接入.md)。
+
+---
+
+## 实测状态（2026-11-27 核对）
+
+下表全部来自**真实云调用**，结论取自 `data/face.db` 的 `audit` 表，不是推测：
+
+| 链路 | 厂商 | 状态 | 证据 |
+|---|---|---|---|
+| 录入 `bind` | 百度 | ✅ | 11-24 17:25 活体 **0.9995**、比对 **0.9782**，写入 `face_token` |
+| 刷脸登录 `login` | 百度 | ✅ 5 次 | `template_hosting_search`，库内 `search` 命中 |
+| 刷脸登录 `login` | 腾讯 | ✅ | 11-24 23:34 `matched=1`，**单次 `LivenessCompare`**，3269ms |
+| 录入 `bind` | 腾讯 | ⚠️ 未验证 | `iai.CreatePerson` 建库这段从未跑过；库里现存模板是百度的 |
+
+已知边界，别当成已解决：
+
+- 两家都有「静态图攻击被拒」的实测（百度 0.025 / 腾讯 `Sim=0`）。
+- **缺「他人冒充」负样本**：没用另一个人的脸试过被拒绝，阈值裕度未标定。
+- 腾讯登录每次传基准照、不查云端人像库，所以库里模板是百度的也能登录；
+  但**解绑**会拿那个 `face_token` 去删腾讯 iai 的库，切腾讯前必须先跑通一次它的录入。
 
 ---
 
@@ -109,7 +130,7 @@ class FaceService:
 
 | | 腾讯云 faceid | 百度智能云 |
 |---|---|---|
-| 活体检测 | 需**企业实名 + 行业资质** | **视频活体个人认证即可**（500 次免费） |
+| 活体检测 | `faceid.LivenessCompare`（开通门槛高，需企业资质；**本仓库验证的账号已开通**） | `faceliveness/verify`（个人认证即可，500 次免费） |
 | 入口 | `faceid.LivenessCompare` | `/face/v1/faceliveness/verify` |
 | 库内 1:1 | `iai.CreatePerson` → `FaceId` | `faceset/user/add` → `face_token` |
 | 是否需留原图 | 活体比对**必须**传基准照 | `search` + `user_id` 库内比对，**不需要原图** |
@@ -151,8 +172,9 @@ L2  静态图冒充视频 → score=0.025
     → 0.025 < 0.3 → 拒绝（判为攻击）
 ```
 
-**这说明活体模型是真的在工作**：一张静态照片喂给动作活体接口，只拿到 0.025 分，
-远低于官方 0.3 的阈值。缺的只是「真人视频拿高分」这个正向样本。
+**这说明活体模型是真的在工作**：静态照片只拿到 0.025 分，远低于官方 0.3 的阈值。
+真人方向也验证过了：11-24 17:25 的录入，活体 **0.9995**、比对 **0.9782**；
+同一天还用同一套视频成功刷脸登录 5 次。
 
 一键复现（不带 `--video` 就是攻击测试）：
 
@@ -217,14 +239,19 @@ python examples/realcall_baidu.py            # 全链路真实验证
 
 `base.py`、`api/main.py`、前端**零改动**——只换了 Provider 实现。
 
-### 还差什么
+### 负样本与阈值裕度（还没做）
 
-**一段真人视频**，用来补上「正向样本」：现在只证明了静态图会被拒（0.025 < 0.3），
-还没证明真人能拿到阈值以上的活体分。拿一段 2~3 秒正脸 + 眨眼的 mp4 即可：
+正向样本已经有了（真人 0.9995 过活体、0.9782 过比对）。真正缺的是**负样本**：
+没用另一个人的脸试过「应当被拒」，也没统计过同人/他人的分数分布，
+所以 `BAIDU_MATCH_THRESHOLD=90` 是照抄官方建议值，**不是在本项目数据上标定的结果**。
+
+上线前建议：20 组同人 + 20 组他人样本跑一遍，看分布再定阈值；否则要么误拒率高，要么放过风险高。
+
+活体可以单独复验（不带 `--video` 就是攻击测试）：
 
 ```bash
-python scripts/liveness_probe.py --video 你的活体视频.mp4   # 先单独验活体
-python examples/realcall_baidu.py 照片.jpg --video 你的活体视频.mp4   # 再跑全链路
+python scripts/liveness_probe.py --attack            # 静态图冒充视频 → 应被拒
+python scripts/liveness_probe.py --video 真人.mp4     # 真人视频 → 应通过
 ```
 
 视频要求：mp4/h264、1~10s、<10MB、正脸、光线均匀、做一次眨眼或左右转头。
@@ -334,10 +361,12 @@ face-python-sdk-demo/
 │   ├── liveness_probe.py     # ★ 活体专项探针：L0/L1/L2 三层 + 照片攻击测试
 │   └── prep_image.py         # 照片压缩（长边 ≤1280、≤1MB）
 ├── tests/
-│   ├── selftest.py           # 函数级自测（22 项，离线可跑）
-│   ├── http_e2e.py           # HTTP 端到端（需服务在跑）
+│   ├── selftest.py           # 函数级自测（23 项，离线可跑）
+│   ├── http_e2e.py           # HTTP 端到端（24 项，需服务在跑）
 │   └── fixtures/             # 本地素材（人脸照/视频，已 gitignore）
-├── docs/腾讯云接入.md         # SDK 获取与开通步骤
+├── docs/
+│   ├── 腾讯云接入.md          # SDK 获取与开通步骤
+│   └── 变更记录-v1到v2.md     # 9 条历史修复的来龙去脉
 ├── web/index.html            # 前端页面（登录 → 引导 → 单独同意 → 采集 → 主页）
 ├── data/face.db              # SQLite（首次运行自动创建，已 gitignore）
 ├── .env.example              # 配置模板
@@ -378,6 +407,17 @@ face-python-sdk-demo/
 
 `stage` 取值：`validate` / `detect` / `liveness` / `bind` / `precheck` / `compare` / `dispatch`
 
+`path` 取值（写进审计，用来回溯「这一单是怎么比出来的」）：
+
+| path | 含义 |
+|---|---|
+| `merged_compare` | **单次调用**：视频 + 基准照 → 活体与比对一次算完（腾讯 `LivenessCompare`、mock） |
+| `template_hosting` | 录入：模板写进厂商人像库（`iai.CreatePerson` / `faceset/user/add`） |
+| `template_hosting_search` | 百度：库内 `search` 带 `user_id` 做 1:1，**不需要原图** |
+| `two_step` | 百度：先视频活体、再比对，两步（活体失败也标这个） |
+| `match_two_images` | 两张图直接比，不查库 |
+| `local_vector` | 本地特征向量比对（provider 声明支持时） |
+
 ---
 
 ## v1 → v2 修复清单
@@ -400,6 +440,8 @@ face-python-sdk-demo/
 
 - [ ] `.env` 加入 `.gitignore`，密钥绝不进仓库
 - [ ] 配 `PRODUCTION=1`
+- [ ] **失败锁定**：连续 5 次失败锁 15 分钟（方案写了，代码里还没实现，这是目前最大的功能缺口）
+- [ ] **阈值标定**：用同人/他人各 20 组样本跑分布，替换照抄的 `90`
 - [ ] 云账号按次计费：给接口加**频率限制**（防恶意刷导致账单暴涨）
 - [ ] 基准照改加密对象存储 + 保留期，别放业务库明文
 - [ ] `/health` 接入监控：`provider != 预期` 就告警

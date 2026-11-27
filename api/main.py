@@ -454,6 +454,7 @@ async def face_login(
     store.audit(
         "login", user_id, _svc.name, path=res.get("path") or "",
         matched=bool(res.get("matched")), error_code=res.get("error_code", ""),
+        similarity=res.get("similarity"),
         latency_ms=latency, detail=f"stage={res.get('stage')}",
     )
 

@@ -220,9 +220,10 @@ class FaceService(ABC):
         :param template:       本地向量路径的基准向量
         :param user_id:        托管模板路径的用户 ID（需要 reference_image）
         :param threshold:      相似度阈值，None 用 provider 默认值
-        :param reference_image: 基准照（托管路径下从库里取上次录入的照片）
+        :param reference_image: 基准照（合并调用路径下从库里取上次录入的照片）
 
-        返回 dict: {ok, stage, path, matched, error_code, message}
+        返回 dict: {ok, stage, path, matched, similarity, error_code, message}
+        （similarity 仅供服务端审计，api 层不得写进响应）
         """
         thr = self.default_threshold if threshold is None else threshold
 
@@ -231,19 +232,20 @@ class FaceService(ABC):
             cmp = self._verify_local(media, template, thr)
             return _cmp_to_dict(cmp, "local_vector")
 
-        # 路径 B：厂商托管模板（合并调用）
+        # 路径 B：厂商单次合并调用（视频 + 基准照 → 活体与比对一次算完）
+        # 注意：这条路径**不查云端人像库**，比的是传进来的 reference_image。
         if self.supports_template_hosting and user_id is not None:
             if reference_image is None:
                 return {
                     "ok": False,
                     "stage": "dispatch",
-                    "path": "template_hosting",
+                    "path": "merged_compare",
                     "matched": False,
                     "error_code": FaceErrorCode.INVALID_PARAM.value,
-                    "message": "托管路径需要基准照 reference_image（活体比对必需）",
+                    "message": "合并调用需要基准照 reference_image（活体比对必需）",
                 }
             cmp = self.liveness_and_compare(media, reference_image, thr)
-            return _cmp_to_dict(cmp, "template_hosting")
+            return _cmp_to_dict(cmp, "merged_compare")
 
         return {
             "ok": False,
@@ -285,6 +287,8 @@ def _cmp_to_dict(cmp: CompareResult, path: str) -> dict:
         "stage": "compare",
         "path": path,
         "matched": cmp.matched,
+        # 只供服务端写审计；调用方（api 层）不得把它塞进响应体
+        "similarity": cmp.similarity,
         "error_code": code.value,
         "message": cmp.error_msg
         or ("" if cmp.matched else "未识别到本人"),

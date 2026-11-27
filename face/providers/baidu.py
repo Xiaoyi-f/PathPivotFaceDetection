@@ -755,6 +755,7 @@ class BaiduFaceService(FaceService):
             "stage": "compare",
             "path": path,
             "matched": cmp.matched,
+            "similarity": cmp.similarity,
             "error_code": cmp.error_code.value,
             "message": cmp.error_msg or ("" if cmp.matched else "未识别到本人"),
         }
