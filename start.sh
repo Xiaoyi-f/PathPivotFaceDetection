@@ -1,30 +1,27 @@
 #!/usr/bin/env bash
 # Face Login Demo v2 · 启动脚本（macOS / Linux / Git Bash）
+#
+# 检查逻辑全部交给 scripts/preflight.py，避免和 start.bat 漂移
+# （之前两个脚本各写一份，bat 漏了 requests、两边都漏了 pycryptodome）。
 set -e
 cd "$(dirname "$0")"
 
-if [ -f .env ]; then
-  echo "[1/3] 载入 .env"
-  set -a; . ./.env; set +a
-fi
-FACE_PROVIDER="${FACE_PROVIDER:-mock}"
-PORT="${PORT:-8010}"
+python scripts/preflight.py --install --fix-newlines
 
-echo "[2/3] 检查依赖"
-python -c "import fastapi, uvicorn, multipart" 2>/dev/null || \
-  python -m pip install fastapi "uvicorn[standard]" python-multipart
-
-if [ "$FACE_PROVIDER" = "tencent" ]; then
-  python -c "import tencentcloud.faceid, tencentcloud.iai" 2>/dev/null || \
-    python -m pip install -i https://pypi.org/simple \
-      tencentcloud-sdk-python-common tencentcloud-sdk-python-faceid tencentcloud-sdk-python-iai
+# preflight 会写 data/.launch.env（纯 ASCII 的 KEY=VALUE）。
+# 不用 source：那个文件是 CRLF，source 后 PORT 会变成 "8010\r"，
+# uvicorn --port "8010\r" 直接失败。tr 掉 \r 最省事。
+# 也不直接读 .env：注释、引号、LF/CRLF 混用都踩过坑。
+FACE_PROVIDER="mock"
+PORT="8010"
+if [ -f data/.launch.env ]; then
+  _p=$(sed -n 's/^FACE_PROVIDER=//p' data/.launch.env | tr -d '\r')
+  _o=$(sed -n 's/^PORT=//p' data/.launch.env | tr -d '\r')
+  [ -n "$_p" ] && FACE_PROVIDER="$_p"
+  [ -n "$_o" ] && PORT="$_o"
 fi
 
-# baidu / wechat 走 requests，缺了会在第一次调用时才报错，这里提前装
-if [ "$FACE_PROVIDER" = "baidu" ] || [ "$FACE_PROVIDER" = "wechat" ]; then
-  python -c "import requests" 2>/dev/null || python -m pip install "requests>=2.31.0"
-fi
-
-echo "[3/3] FACE_PROVIDER=$FACE_PROVIDER  →  http://127.0.0.1:$PORT/"
+echo
+echo "[2/2] FACE_PROVIDER=$FACE_PROVIDER  →  http://127.0.0.1:$PORT/"
 export FACE_PROVIDER PORT
 exec python -m uvicorn api.main:app --host 127.0.0.1 --port "$PORT" --reload

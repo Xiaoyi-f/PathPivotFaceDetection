@@ -328,8 +328,17 @@ button{font-family:inherit;cursor:pointer}
           <div>
             <b>人脸快捷登录</b>
             <p id="secFaceDesc">—</p>
+            <!-- 「我的人脸数据」：用户有权知道存了什么、存到什么时候 -->
+            <p id="secFaceData" style="margin-top:6px"></p>
           </div>
           <button class="mini danger" id="secFaceBtn" onclick="onFaceAction()">关闭人脸登录</button>
+        </div>
+        <div class="sec-row" style="margin-top:18px">
+          <div>
+            <b>注销账号</b>
+            <p>永久删除账号与人脸数据，不可恢复</p>
+          </div>
+          <button class="mini danger" onclick="openDeleteAccount()">注销</button>
         </div>
       </section>
     </main>
@@ -373,21 +382,46 @@ button{font-family:inherit;cursor:pointer}
     </div>
     <div class="m-body">
       <ul class="notice">
-        <li><span class="ic">用</span><div><b>用途</b><p>仅用于快捷登录，不会用于其他任何用途</p></div></li>
-        <li><span class="ic">存</span><div><b>存储方式</b><p>只保存用于验证的容貌信息，采集画面不会留存</p></div></li>
-        <li><span class="ic">期</span><div><b>保存期限</b><p>仅在开启期间保存，关闭后即删除</p></div></li>
-        <li><span class="ic">解</span><div><b>可随时关闭</b><p>可在「账号与安全」中一键删除</p></div></li>
-        <li><span class="ic">否</span><div><b>不提供的后果</b><p>不开通也不影响，仍可用密码登录</p></div></li>
+        <li><span class="ic">用</span><div><b>用途</b><p>仅用于刷脸登录，不会用于其他任何用途，也不会用于营销或对外提供</p></div></li>
+        <li><span class="ic">存</span><div><b>怎么保存</b><p>只保存一张压缩后的比对照片，全程加密存放；采集时的原始画面不会留存</p></div></li>
+        <li><span class="ic">期</span><div><b>保存多久</b><p>开启后最多保存 30 天，到期自动清除；你随时关闭，关闭即删除</p></div></li>
+        <li><span class="ic">外</span><div><b>是否涉及第三方</b><p>人脸比对由<b>腾讯云</b>（或百度智能云）受托完成。我们只向它传输人脸图像与你的内部编号，<b>不传输姓名、手机号、身份证号</b>。受托方只能按我们的要求处理，不得另作他用</p></div></li>
+        <li><span class="ic">权</span><div><b>你的权利</b><p>可随时在「账号与安全」里关闭并删除，也可注销账号彻底删除</p></div></li>
+        <li><span class="ic">否</span><div><b>不同意会怎样</b><p>没有任何影响，仍可用密码登录</p></div></li>
       </ul>
       <label class="agree">
         <input type="checkbox" id="agreeBox" onchange="syncAgree()">
-        <span>我已阅读并同意以上内容，同意采集我的<b>人脸信息</b>用于快捷登录（可随时撤回）。详见<a href="javascript:;">《人脸信息处理规则》</a></span>
+        <span>我已阅读并同意《人脸信息处理规则》，同意采集我的<b>人脸信息</b>用于刷脸登录，并同意为完成比对将人脸图像传输给受托处理方（可随时撤回）。<a href="/legal/face-policy" target="_blank" rel="noopener">查看全文</a></span>
       </label>
     </div>
     <div class="m-foot">
       <button class="btn" id="agreeBtn" disabled onclick="confirmConsent()">同意并开始采集</button>
       <button class="btn ghost" onclick="declineConsent()">暂不录入</button>
       <div class="note">不同意不影响你使用密码等其他方式登录</div>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 2-b：注销账号（不可逆，必须重输密码） -->
+<div class="mask" id="delMask">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="delTitle">
+    <div class="m-head">
+      <h2 id="delTitle">注销账号</h2>
+      <p>注销后无法恢复，请确认</p>
+    </div>
+    <div class="m-body">
+      <ul class="notice">
+        <li><span class="ic">删</span><div><b>会被删除</b><p>账号、密码、人脸录入记录、本地人脸照片，以及云端人像库中的这条记录</p></div></li>
+        <li><span class="ic">留</span><div><b>会保留什么</b><p>仅保留无法对应到你本人的操作记录，用于安全审计与合规留存</p></div></li>
+      </ul>
+      <div class="field" style="margin-top:16px">
+        <label for="delPwd">输入登录密码确认</label>
+        <input id="delPwd" type="password" autocomplete="current-password" placeholder="登录密码">
+      </div>
+    </div>
+    <div class="m-foot">
+      <button class="btn" id="delBtn" onclick="confirmDeleteAccount()" style="background:var(--danger)">确认注销</button>
+      <button class="btn ghost" onclick="showMask('delMask', false)">取消</button>
     </div>
   </div>
 </div>
@@ -471,6 +505,7 @@ const state = {
   profile: null,
   provider: 'unknown',
   merged: false,
+  policyVersion: '',   // 《人脸信息处理规则》版本，同意时要回传，版本不符会被拒
   stream: null,
   recorder: null,
   chunks: [],
@@ -717,7 +752,36 @@ function skipGuide(){
   enterApp('password');
 }
 function syncAgree(){ $('agreeBtn').disabled = !$('agreeBox').checked; }
-function confirmConsent(){
+
+/* 勾选只是「用户表达了意图」；能不能举证，取决于服务端有没有记录。
+   所以这里必须先落一条同意记录再放行进采集——
+   不允许出现「前端勾了、后端不知道」的状态。 */
+async function confirmConsent(){
+  const btn = $('agreeBtn');
+  const label = btn.textContent;
+  if(!state.token){
+    showMask('consentMask', false);
+    backToLogin();
+    setStatus('status', 'danger', '❌ 登录已失效，请重新用密码登录');
+    return;
+  }
+  btn.disabled = true; btn.textContent = '正在记录…';
+  try{
+    const r = mustOk(await api('/api/v1/consent/grant', {
+      method: 'POST',
+      body: form({ token: state.token, policy_version: state.policyVersion || '' }),
+    }));
+    if(r.profile){
+      state.profile = r.profile;
+      if(r.profile.policy_version) state.policyVersion = r.profile.policy_version;
+    }
+  }catch(e){
+    btn.disabled = false; btn.textContent = label;
+    if(e.status === 401){ backToLogin(); }
+    alert('暂时无法记录你的同意，请稍后重试。\n' + friendlyError(e));
+    return;
+  }
+  btn.textContent = label;
   showMask('consentMask', false);
   $('agreeBox').checked = false; syncAgree();
   hideApp();
@@ -806,6 +870,13 @@ async function startCapture(){
       state.token = ''; localStorage.removeItem('face_token');
       backToLogin();
       setStatus('status', 'danger', '❌ ' + friendlyError(e));
+      return;
+    }
+    // 后端没有有效的同意记录：弹回同意框，别让人对着采集页反复重试
+    if(e.data && e.data.error_code === 'CONSENT_REQUIRED'){
+      $('stageHint').textContent = '需要先同意处理规则';
+      setStatus('status', 'info', '请先阅读并同意《人脸信息处理规则》，再开始采集');
+      showMask('consentMask', true);
       return;
     }
     $('stageHint').textContent = '本次未通过';
@@ -906,6 +977,19 @@ async function confirmFaceLogin(){
     // 刷脸成功直接进主页
     enterApp('face');
   }catch(e){
+    // 这条路走不通的两种情况：没有有效同意（老用户没记录 / 已撤回），
+    // 或者模板是上一家厂商录的（切换 provider 后 template_id 不通用）。
+    // 都只能先去密码登录，别让他在刷脸页反复重试。
+    if(e.data && (e.data.error_code === 'CONSENT_REQUIRED' || e.data.error_code === 'PROVIDER_MISMATCH')){
+      closeLoginMask(false);
+      switchMode('pwd');
+      $('accInput').value = u;
+      setStatus('status', 'info',
+        e.data.error_code === 'PROVIDER_MISMATCH'
+          ? '人脸识别服务已更新，请先用密码登录，登录后重新开启人脸登录'
+          : '请先用密码登录，登录后可重新开启人脸登录');
+      return;
+    }
     b.style.display = ''; b.textContent = '再试一次';
     $('loginHint').textContent = '未识别成功，请再试一次';
     setStatus('loginStatus', 'danger', '❌ ' + friendlyError(e));
@@ -977,6 +1061,21 @@ function renderApp(method){
     ? '已开启，下次登录可以直接刷脸进入'
     : '未开启，下次仍需输入密码';
 
+  // 「我的人脸数据」：存了什么、存到什么时候、按哪版规则授权的。
+  // 《个保法》第 17 条要求告知保存期限，用户也有权随时看到这些。
+  if(p.policy_version) state.policyVersion = p.policy_version;
+  const fd = p.face_data || {};
+  const consent = p.consent || {};
+  const meta = [];
+  if(bound){
+    if(p.bound_at) meta.push('录入于 ' + fmtTs(p.bound_at));
+    if(fd.expire_at) meta.push('照片保留至 ' + fmtTs(fd.expire_at));
+    else if(fd.stored) meta.push('照片保留 ' + (fd.retention_days || 30) + ' 天');
+    const c = consent.face_login;
+    if(c && c.granted_at) meta.push('授权版本 ' + (c.policy_version || '—'));
+  }
+  $('secFaceData').textContent = meta.join(' · ');
+
   const btn = $('secFaceBtn');
   btn.textContent = bound ? '关闭人脸登录' : '立即开启';
   btn.className = 'mini' + (bound ? ' danger' : '');
@@ -1043,6 +1142,44 @@ async function onFaceAction(){
   }catch(e){
     if(e.status === 401){ doLogout(); return; }
     alert(friendlyError(e));
+  }
+}
+
+/* ------------------------- 注销账号 ------------------------- */
+
+function openDeleteAccount(){
+  if(!state.profile) return;
+  $('delPwd').value = '';
+  showMask('delMask', true);
+  setTimeout(()=>{ try{ $('delPwd').focus(); }catch(e){} }, 60);
+}
+
+/* 注销要重输密码：这是不可逆操作，光有会话 token 不够——
+   token 一旦被窃取，就能凭它把账号删掉。 */
+async function confirmDeleteAccount(){
+  const pwd = ($('delPwd').value || '').trim();
+  if(!pwd){ alert('请输入登录密码确认'); return; }
+  if(!state.token){ doLogout(); return; }
+  const btn = $('delBtn');
+  btn.disabled = true; btn.textContent = '注销中…';
+  try{
+    mustOk(await api('/api/v1/account/delete', {
+      method:'POST', body: form({ token: state.token, password: pwd })
+    }));
+    showMask('delMask', false);
+    state.token = ''; state.profile = null;
+    localStorage.removeItem('face_token');
+    localStorage.removeItem('face_last_user');   // 别让刷脸页再预填一个已注销的账号
+    hideApp();
+    switchPanel(1);
+    switchMode('pwd');
+    $('pwdInput').value = ''; $('accInput').value = '';
+    setStatus('status', 'ok', '账号已注销，人脸数据与云端人像均已删除');
+  }catch(e){
+    if(e.status === 401){ doLogout(); return; }
+    alert(friendlyError(e));
+  }finally{
+    btn.disabled = false; btn.textContent = '确认注销';
   }
 }
 

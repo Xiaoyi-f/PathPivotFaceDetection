@@ -1,16 +1,23 @@
-# 本地 Mock demo 只需服务端三项依赖；云 Provider 按需装
+# ---- 本地 Mock demo 只需服务端三项依赖；云 Provider 按需装
 
 # ---- 服务端 ----
 fastapi>=0.110.0
 uvicorn>=0.29.0
 python-multipart>=0.0.9
 
+# ---- 基准照加密（AES-256-GCM）----
+# face/crypto.py 依赖。cryptography 在本机装不上，用 pycryptodome 替代。
+# ⚠️ 清华镜像对这个包的请求返回 HTTP 403，pip 会误报 "from versions: none"。
+#    装不上时换阿里云：pip install -i https://mirrors.aliyun.com/pypi/simple/ pycryptodome
+#    （start.bat / start.sh 的 preflight 已内置这个回退，一般不用手敲）
+pycryptodome>=3.20.0
+
 # ---- HTTP Provider（百度 / 微信都用它）----
 requests>=2.31.0
 
 # ---- 腾讯云 Provider ----
-# ⚠️ 清华镜像没有这些包，安装时必须显式指定官方源：
-#   pip install -i https://pypi.org/simple tencentcloud-sdk-python-common \
+# ⚠️ 清华镜像没有这些包，安装时必须显式指定其它源：
+#   pip install -i https://mirrors.aliyun.com/pypi/simple/ tencentcloud-sdk-python-common \
 #       tencentcloud-sdk-python-faceid tencentcloud-sdk-python-iai
 #
 # 或者装全量包（体积大）：

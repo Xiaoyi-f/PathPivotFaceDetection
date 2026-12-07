@@ -87,6 +87,12 @@ photo = b"\x89PNG\r\n\x1a\n_demo_personA_" + b"A" * 800
 video = b"\x1aE\xdf\xa3webm_demo_personA_" + b"A" * 800
 other = b"\x89PNG\r\n\x1a\n_demo_personB_" + b"B" * 800
 
+# 合规：录入前必须有服务端同意记录，否则 /face/bind 直接 403 CONSENT_REQUIRED。
+# 这一步以前不存在——那时「前端勾了、后端不知道」，同意无法举证。
+print("[4.5] 记录单独同意（合规前置）")
+s, cg = post("/api/v1/consent/grant", {"token": tok})
+_report(s == 200 and cg.get("ok"), "同意已记录", f"version={cg.get('policy_version')}")
+
 print("[5] 录脸（照片与视频同一人）")
 s, b1 = post(
     "/api/v1/face/bind",

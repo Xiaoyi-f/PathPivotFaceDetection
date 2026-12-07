@@ -16,6 +16,7 @@
 - [登录后落地页：应用主页](#登录后落地页应用主页占位待接真系统)
 - [目录结构](#目录结构)
 - [接口清单](#接口清单)
+- [合规落点（可验收）](#合规落点可验收)
 - [三条红线在代码里的落点](#三条红线在代码里的落点)
 - [上线前必做](#上线前必做)
 - [关于基准照的存储](#关于基准照的存储必须知道)
@@ -23,6 +24,7 @@
 配套文档：
 
 - [docs/腾讯云接入.md](docs/腾讯云接入.md) — SDK 获取、开通步骤、错误对照
+- [docs/人脸信息处理规则.md](docs/人脸信息处理规则.md) — 正式告知文本（法务审阅 + 用户页面同源）
 - [docs/变更记录-v1到v2.md](docs/变更记录-v1到v2.md) — 9 条历史修复的来龙去脉
 
 ---
@@ -35,6 +37,24 @@ cd face-python-sdk-demo
 copy .env.example .env      :: 默认就是 mock，不需要任何密钥
 start.bat
 ```
+
+`start.bat` 第一步跑 `scripts/preflight.py`，检查并处理这些以前会「静默出错」的坑：
+
+- **依赖**：核心含 `pycryptodome`（基准照加密）、`Pillow`（压缩）；按 provider 再查
+  腾讯云 SDK 或 `requests`。缺什么装什么，装不上就停下来报清楚，不会拖到 `import` 崩。
+  装的时候带源回退：先试你配的镜像 → 不行换阿里云 → 再不行走官方源。
+  这层回退是必要的，清华镜像对 `pycryptodome` 的请求直接返回 `HTTP 403`，
+  而 pip 会把 403 翻译成 `from versions: none`，看起来像“这包不存在”。
+- **加密密钥**：`FACE_PROVIDER=tencent` 时没有 `FACE_REF_IMAGE_KEY` 会让录入直接 500。
+  首次启动自动生成一个 32 字节密钥写进 `.env`。**这一行要备份**，丢了已入库的照片解不开。
+- **端口**：8010 被占用就自动顺延到 8011，不会等 uvicorn 抛 `EADDRINUSE`。
+- **`.env` 换行**：混入裸 LF 会影响 cmd 的 `for/f`，顺手转成 CRLF。
+- **数据目录**：顺带显示 `data/face.db` 的体积，确认没跑在空库上。
+
+体检结果会写到 `data/.launch.env`（纯 ASCII 的 `KEY=VALUE`），启动脚本从那里取
+provider 与端口——直接解析 `.env` 会被注释、引号和换行符坑到（历史上就是这么降级成 mock 的）。
+
+单独跑体检：`python scripts/preflight.py`（加 `--install` 才真的装包）。
 
 浏览器会自动提示打开 <http://127.0.0.1:8010/>。
 演示账号 `demo` / `demo123456`（首次打开自动创建）。
@@ -239,6 +259,12 @@ python examples/realcall_baidu.py            # 全链路真实验证
 
 `base.py`、`api/main.py`、前端**零改动**——只换了 Provider 实现。
 
+⚠️ **切换厂商后，切换前录入的用户需要重新录入**。库里存的是上一家返回的 `template_id`
+（腾讯 `PersonId`、百度 `face_token`、mock `tpl_xxx`），彼此完全不通用。
+`/face/login` 会直接返回 `PROVIDER_MISMATCH` 并提示重新开启，
+而不是把上一家的 ID 发给下一家、换回一个和「没认出本人」无法区分的错误——
+那种失败最容易让人往摄像头、光线、活体上排查，方向全错。
+
 ### 负样本与阈值裕度（还没做）
 
 正向样本已经有了（真人 0.9995 过活体、0.9782 过比对）。真正缺的是**负样本**：
@@ -358,19 +384,25 @@ face-python-sdk-demo/
 │   ├── realcall_tencent.py   # 裸 SDK 真实调用，看腾讯云原始回包
 │   └── realcall_baidu.py     # 裸 HTTP 真实调用，看百度原始回包
 ├── scripts/
+│   ├── preflight.py          # ★ 启动前体检：依赖 / 加密密钥 / 端口 / .env 换行
 │   ├── liveness_probe.py     # ★ 活体专项探针：L0/L1/L2 三层 + 照片攻击测试
+│   ├── migrate_ref_image_crypto.py  # 历史明文基准照 → 密文迁移（含 VACUUM 清残留）
 │   └── prep_image.py         # 照片压缩（长边 ≤1280、≤1MB）
 ├── tests/
 │   ├── selftest.py           # 函数级自测（23 项，离线可跑）
-│   ├── http_e2e.py           # HTTP 端到端（24 项，需服务在跑）
+│   ├── http_e2e.py           # HTTP 端到端（需服务在跑）
+│   ├── compliance.py         # 合规验收（8 项，对应整改方案第 6 节）
 │   └── fixtures/             # 本地素材（人脸照/视频，已 gitignore）
 ├── docs/
 │   ├── 腾讯云接入.md          # SDK 获取与开通步骤
+│   ├── 人脸信息处理规则.md     # 正式告知文本（与 /legal/face-policy 页面同源内容）
 │   └── 变更记录-v1到v2.md     # 9 条历史修复的来龙去脉
-├── web/index.html            # 前端页面（登录 → 引导 → 单独同意 → 采集 → 主页）
+├── web/
+│   ├── index.html            # 前端页面（登录 → 引导 → 单独同意 → 采集 → 主页）
+│   └── legal-face.html       # 《人脸信息处理规则》页面（/legal/face-policy）
 ├── data/face.db              # SQLite（首次运行自动创建，已 gitignore）
 ├── .env.example              # 配置模板
-├── start.bat / start.sh      # 一键启动
+├── start.bat / start.sh      # 一键启动（只负责调 preflight + 起 uvicorn）
 └── requirements.txt
 ```
 
@@ -383,16 +415,21 @@ face-python-sdk-demo/
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/health` | provider 能力 + 调用计数（`merged_call` 表示是否合并） |
+| GET | `/health` | provider 能力 + 调用计数（`merged_call` 表示是否合并）；`degraded=true` 表示当前不是你要的实现（未配置回落 mock，或初始化失败降级），`degraded_reason` 给出原因 |
 | GET | `/api/v1/debug/selfcheck` | 云端连通性自检：卡在密钥/开通/网络哪一环 |
 | POST | `/api/v1/demo/seed` | 建演示账号 `demo` |
 | POST | `/api/v1/auth/register` | 注册（username, password） |
 | POST | `/api/v1/auth/login` | 密码登录 → token |
-| GET | `/api/v1/auth/profile?token=` | 当前用户信息（含 `face_bound`） |
-| POST | `/api/v1/face/bind` | 录入：token + image + video |
-| POST | `/api/v1/face/login` | 刷脸登录：username + video |
-| POST | `/api/v1/face/unbind` | 解绑：token |
-| POST | `/api/v1/auth/logout` | 注销 |
+| GET | `/api/v1/auth/profile?token=` | 当前用户信息（含 `face_bound`、`face_data` 保留期、`consent`） |
+| POST | `/api/v1/face/bind` | 录入：token + image + video（**无有效同意时 403**） |
+| POST | `/api/v1/face/login` | 刷脸登录：username + video；模板与当前 provider 不一致时返回 `PROVIDER_MISMATCH` |
+| POST | `/api/v1/face/unbind` | 解绑：token（同时写撤回同意） |
+| POST | `/api/v1/auth/logout` | 退出登录 |
+| POST | `/api/v1/consent/grant` | 记录单独同意（scopes, policy_version） |
+| POST | `/api/v1/consent/revoke` | 撤回同意 → 删本地模板 + 云端人像 |
+| GET | `/api/v1/consent?token=` | 当前同意状态、文案版本、是否还缺同意 |
+| POST | `/api/v1/account/delete` | 注销账号：token + password（级联删除 + 审计去标识化） |
+| GET | `/legal/face-policy` | 《人脸信息处理规则》页面 |
 
 统一的失败响应结构：
 
@@ -436,32 +473,73 @@ face-python-sdk-demo/
 
 ---
 
+## 合规落点（可验收）
+
+对应《人脸登录-合规整改方案》的 G1~G8，每一条都能用命令验证：
+
+| 要求 | 落点 | 怎么验 |
+|---|---|---|
+| 同意可溯源 | `consents` 表：`user_id / scope / policy_version / granted_at / revoked_at / evidence` | `GET /api/v1/consent`；`tests/compliance.py` 验收 1 |
+| 无同意不得采集 | `/face/bind` 前置校验，缺同意返回 **403 `CONSENT_REQUIRED`**，且在读上传之前就拦下 | 验收 6 |
+| 加密存储 | `face/crypto.py`（AES-256-GCM，AAD 绑 `user_id`） | 库文件搜不到 JPEG 头，验收 2 |
+| 最短保留期 | `ref_image_expire_at` + 启动清理 + 每日循环（`PURGE_INTERVAL_SECONDS`） | 验收 2、审计 `ref_image_purged` |
+| 撤回即删 | `/consent/revoke` 与 `/face/unbind` 都写 `revoked_at`，同时删本地模板与云端人像 | 验收 3 |
+| 告知可获取 | `/legal/face-policy` 真实页面（原先是 `javascript:;` 空链接） | 浏览器打开 |
+| 删除权完整 | `POST /api/v1/account/delete`：级联删四表 + `audit` 去标识化为 `anon_<hash>` | 验收 4 |
+| 第三方告知 | 授权弹窗新增「是否涉及第三方」条目，明确受托方与不传输字段 | 页面截图 |
+| 文案版本化 | `FACE_POLICY_VERSION`；版本不符的同意请求返回 409，旧同意自动失效 | compliance.py |
+
+跑全部验收：
+
+```bash
+SKIP_HTTP=1 python tests/compliance.py        # 数据层（离线）
+python tests/compliance.py                    # 接口层（需 mock 服务在跑）
+```
+
+> 接口层只在 `provider=mock` 时跑录入链路——真实云调用按次计费，测试不该烧钱。
+
+---
+
 ## 上线前必做
 
-- [ ] `.env` 加入 `.gitignore`，密钥绝不进仓库
+**已完成（合规整改 2026-12-07）**
+
+- [x] `.env` 已 gitignore，密钥不入仓库
+- [x] 基准照 AES-256-GCM 加密 + 30 天保留期 + 到期自动清理
+- [x] 单独同意服务端留痕，无同意时 `/face/bind` 返回 403
+- [x] 撤回同意即删（本地 + 云端），并记录撤回时间
+- [x] 账号注销（级联删除 + 审计去标识化）
+- [x] 《人脸信息处理规则》真实页面
+
+**仍待办**
+
 - [ ] 配 `PRODUCTION=1`
 - [ ] **失败锁定**：连续 5 次失败锁 15 分钟（方案写了，代码里还没实现，这是目前最大的功能缺口）
 - [ ] **阈值标定**：用同人/他人各 20 组样本跑分布，替换照抄的 `90`
 - [ ] 云账号按次计费：给接口加**频率限制**（防恶意刷导致账单暴涨）
-- [ ] 基准照改加密对象存储 + 保留期，别放业务库明文
 - [ ] `/health` 接入监控：`provider != 预期` 就告警
 - [ ] SQLite 换 PostgreSQL（多实例部署必备）
 - [ ] 加 `HTTPS`（摄像头 API 在非 localhost 下强制要求安全上下文）
-- [ ] 生物特征采集需**单独同意**（前端弹窗已实现，后端要留痕）
+- [ ] 与腾讯云/百度签署 DPA、完成 PIA 报告、等保二级测评
+- [ ] 处理人脸信息达 10 万人时向省级网信部门备案
 
 ---
 
 ## 关于基准照的存储（必须知道）
 
-本 Demo 把**录入时的正脸照**存进了 SQLite 的 `face_templates.ref_image`，
-因为「活体+比对合并成一次调用」必须要有一张参考图。
+「活体+比对合并成一次调用」需要一张参考图，所以腾讯路径会保留**一张**基准照。
 
-这在**本机演示**里没问题，但在生产环境是敏感数据：
+当前实现（已按合规要求改造）：
 
-- 更好的做法：存进对象存储（如 COS），服务端加密（KMS），设明确保留期
-- 库里只存对象 key，不存二进制
-- 用户解绑时**同步删除**对象存储里的文件，并留删除审计
-- 如果厂商支持"直接查库比对"（如 `iai.VerifyPerson`，不需要参考图），
-  可以权衡：「单次调用省一半钱」 vs 「少存一张敏感照片」
+- **可空**：百度/微信路径只需要 `face_token`，`ref_image` 写 `NULL`——零原图。
+- **必加密**：落库前先压缩到最长边 480px（顺带丢弃 EXIF），再 AES-256-GCM 加密；
+  库里不允许出现明文图，`PRODUCTION=1` 缺密钥直接拒绝启动。
+- **有期限**：`ref_image_expire_at` 默认 30 天，到期由 `purge_expired_ref_images()` 清空并写审计。
+  到期后腾讯路径下次刷脸会要求重新录入——这是保留期的必然代价。
+- **搬不动**：AAD 绑定 `user_id`，把 A 的密文改到 B 名下会解密失败。
 
-这个取舍没有标准答案，取决于你的合规要求和成本敏感度。
+仍可继续优化的方向：
+
+- 把密文从 SQLite 挪到对象存储（COS + KMS），库里只留对象 key；
+- 若改用 `iai.VerifyPerson` 这类「查库比对」接口，可完全不留本地图，
+  代价是活体与比对变成两次调用（计费与延迟都上升）。

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>人脸信息处理规则 · 景枢知途</title>
+<style>
+:root{
+  --bg:#F4F6F7; --panel:#FFFFFF; --ink:#18242C; --ink-2:#465862; --ink-3:#7A8A93;
+  --line:#E2E8EB; --accent:#2F7D75; --accent-soft:#E6F1EF; --warn-soft:#F7EDE2;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  font-size:15px;line-height:1.8}
+.doc{max-width:780px;margin:0 auto;padding:40px 24px 90px}
+.top{margin-bottom:26px}
+.top a{color:var(--accent);text-decoration:none;font-size:13.5px}
+h1{font-size:24px;margin:10px 0 8px;letter-spacing:-.2px}
+.sub{color:var(--ink-3);font-size:13px;margin:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:28px 30px}
+h2{font-size:16.5px;margin:30px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h2:first-child{margin-top:0}
+p{margin:9px 0;color:var(--ink-2)}
+ul{margin:9px 0;padding-left:20px;color:var(--ink-2)}
+li{margin:6px 0}
+b{color:var(--ink)}
+.kv{display:grid;grid-template-columns:132px 1fr;gap:8px 16px;margin:12px 0;font-size:14px}
+.kv dt{color:var(--ink-3)}
+.kv dd{margin:0;color:var(--ink-2)}
+.tip{background:var(--accent-soft);border-radius:10px;padding:14px 16px;margin:18px 0;font-size:13.5px;color:var(--ink-2)}
+.todo{background:var(--warn-soft);border-radius:10px;padding:14px 16px;margin:18px 0;font-size:13px;color:#7A4A1E}
+.todo b{color:#7A4A1E}
+.foot{margin-top:26px;font-size:12.5px;color:var(--ink-3)}
+@media (max-width:560px){ .kv{grid-template-columns:1fr} .card{padding:22px 18px} }
+</style>
+</head>
+<body>
+<div class="doc">
+
+  <div class="top">
+    <a href="/">← 返回登录页</a>
+    <h1>人脸信息处理规则</h1>
+    <p class="sub">版本 v2026-12-01 · 生效日期 2026-12-01</p>
+  </div>
+
+  <div class="card">
+
+    <h2>一、我们是谁</h2>
+    <p>本规则适用于「景枢知途 · 求职者端」（以下简称"本产品"）。人脸信息的处理者为本产品的运营方（以下简称"我们"）。</p>
+    <p>与你联系的方式：隐私事务邮箱 <b>privacy@example.com</b>（上线前替换为真实可收信邮箱）。</p>
+
+    <h2>二、我们为什么处理你的人脸信息</h2>
+    <p><b>唯一目的：</b>让你在下次登录时不必输入密码，直接刷脸进入。</p>
+    <p>我们<b>不会</b>将你的人脸信息用于：广告推荐、用户画像、考勤打卡、身份核验以外的风控评分，也不会出售或提供给任何第三方用于其自身目的。</p>
+
+    <h2>三、处理哪些信息、怎么处理</h2>
+    <dl class="kv">
+      <dt>信息种类</dt>
+      <dd>人脸图像（含活体检测过程中采集的短视频帧）、由服务商生成的人脸特征值、以及你的内部账号编号</dd>
+      <dt>采集方式</dt>
+      <dd>仅在你主动点击「开始采集」并授权摄像头后采集，不会在后台或你不知情时采集</dd>
+      <dt>存储方式</dt>
+      <dd>比对用照片压缩后以 <b>AES-256-GCM</b> 加密存放，密钥单独管理；采集时的原始视频不做留存</dd>
+      <dt>使用方式</dt>
+      <dd>登录时用现场人脸与加密保存的比对照片做 1:1 比对，比对结果只返回"是否本人"</dd>
+    </dl>
+
+    <h2>四、保存多久</h2>
+    <p>比对照片自开启之日起<b>最多保存 30 天</b>，到期由系统自动清除，无需你操作。</p>
+    <p>你主动关闭人脸登录或撤回同意时，照片<b>立即删除</b>，不等 30 天。</p>
+    <p>30 天到期后，下次刷脸登录会提示你重新录入一次。这是"最短必要期限"带来的必然代价，我们选择遵守期限，而不是把照片长期留着。</p>
+
+    <h2>五、是否涉及第三方</h2>
+    <p>人脸比对需要专门的技术能力，我们<b>委托</b>以下受托方完成：</p>
+    <ul>
+      <li><b>腾讯云</b>（腾讯云计算（北京）有限责任公司）— 主要比对服务</li>
+      <li><b>百度智能云</b>（北京百度网讯科技有限公司）— 备用比对服务</li>
+    </ul>
+    <p>我们向受托方传输的内容限于：<b>人脸图像（或活体视频）与你的内部编号</b>。我们<b>不传输</b>你的姓名、手机号、身份证号、简历内容。</p>
+    <p>受托方仅能按我们的指示处理，不得另作他用，也不得再转委托。我们已/将与其签署数据处理协议，并对其处理活动进行监督。</p>
+    <div class="tip">
+      <b>关于"人脸信息不出境、不对外传输"：</b>本产品的比对在境内完成，不涉及出境。按《人脸识别技术应用安全管理办法》，
+      人脸信息原则上不应通过互联网对外传输；向你说明并取得你的<b>单独同意</b>，是这一原则的法定例外路径。
+      这也是授权弹窗里必须单独勾选、且单独列出"第三方"一条的原因。
+    </div>
+
+    <h2>六、你的权利</h2>
+    <ul>
+      <li><b>知情与查阅：</b>在「账号与安全 → 我的人脸数据」中可看到是否已录入、录入时间、照片保留到何时、按哪一版规则授权。</li>
+      <li><b>更正：</b>可重新录入覆盖原有人脸数据，旧照片在覆盖时即被替换。</li>
+      <li><b>删除与撤回同意：</b>点击「关闭人脸登录」即撤回同意，我们同时删除本地照片与云端人像库记录，并记录撤回时间。</li>
+      <li><b>注销账号：</b>在「账号与安全 → 注销」中输入密码即可。账号、密码、人脸记录、照片会全部删除；仅保留无法对应到你本人的操作记录，用于安全审计与法定留存。</li>
+      <li><b>响应时限：</b>上述操作均为自助即时生效。如需人工协助，可通过上方邮箱联系，我们将在 15 个工作日内答复。</li>
+    </ul>
+
+    <h2>七、我们不做的事</h2>
+    <ul>
+      <li><b>不把人脸作为唯一验证方式。</b>密码登录始终可用，不开通人脸登录不影响你使用本产品的任何功能。</li>
+      <li><b>不在你不知情时采集。</b>摄像头只在你点击采集/刷脸后开启，结束后立即关闭。</li>
+      <li><b>不把原始照片写进日志。</b>系统日志只记录动作、结果与耗时，不含图像数据。</li>
+    </ul>
+
+    <h2>八、安全措施</h2>
+    <ul>
+      <li>存储加密：比对照片 AES-256-GCM 加密，密文与你的账号绑定，搬到别人名下无法解密。</li>
+      <li>传输加密：正式环境全程 HTTPS（TLS 1.2 及以上）。</li>
+      <li>权限最小化：仅人脸登录服务可访问加密照片，业务系统只拿到"是否本人"的结论。</li>
+      <li>密钥管理：加密密钥不入库、不进代码仓库，通过密钥管理服务注入。</li>
+      <li>操作留痕：同意、撤回、删除、到期清理四类事件均有审计记录。</li>
+    </ul>
+
+    <h2>九、未成年人</h2>
+    <p>本产品面向 18 周岁及以上用户提供求职服务。不满 14 周岁的未成年人不适用本产品；如你未满 18 周岁，请在监护人陪同下阅读本规则并取得监护人同意后再使用人脸登录。</p>
+
+    <h2>十、规则更新</h2>
+    <p>本规则更新时会同步变更版本号（当前 <b>v2026-12-01</b>）。版本变更后，原有同意自动失效，你需要重新阅读并勾选同意，之后才能继续使用人脸登录。</p>
+
+    <div class="todo">
+      <b>上线前须完成（内部清单，上线时删除本段）：</b>
+      ① 将隐私邮箱替换为真实可收信地址；② 补全运营主体全称与注册地址；
+      ③ 与腾讯云/百度签署数据处理协议（DPA）；④ 完成个人信息保护影响评估（PIA）并留存 3 年；
+      ⑤ 处理人脸信息达 10 万人时，向省级网信部门备案。
+    </div>
+
+    <p class="foot">本规则为面向用户的告知文本。与之配套的内部文件包括《个人信息保护影响评估报告》《数据处理协议》与安全管理制度，可按监管要求提供。</p>
+  </div>
+</div>
+</body>
+</html>
