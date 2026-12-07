@@ -60,7 +60,9 @@ from face.base import (
 log = logging.getLogger("face.baidu")
 
 _API_BASE = "https://aip.baidubce.com"
-_TIMEOUT = 30
+# 默认 10s：视频活体约 2~5s、检索约 1~2s，10s 足够；失败时用户最多等 10s，
+# 而不是原来的 30s 才知道结果（登录场景「快速失败」比「慢慢等」体验好得多）。
+_TIMEOUT = float(os.getenv("BAIDU_TIMEOUT", "10") or 10)
 
 # ---- 错误码（保守集合：只列有把握的，其余靠 message 关键字兜底）----
 _ERR_OK = 0
@@ -184,6 +186,10 @@ class BaiduFaceService(FaceService):
         self._token_expire_at: float = 0.0
         self._token_lock = threading.Lock()
         self._group_ready = False
+        # requests.Session 不是线程安全的；api 层会把云调用丢进线程池并发执行，
+        # 这里用一把锁把「所有发往百度的 HTTP 请求」串行化，避免并发踩同一个 Session。
+        # 反正免费版 QPS=1，串行本就是上限，不会拖慢。
+        self._call_lock = threading.Lock()
 
         # ---- QPS 节流 ----
         # 实测：免费额度 QPS = 1，间隔 0.5s 仍会被拦（error_code=18）。
@@ -239,7 +245,17 @@ class BaiduFaceService(FaceService):
     def _post(
         self, path: str, payload: Dict[str, Any], retry_on_token: bool = True
     ) -> Dict[str, Any]:
-        """统一 POST。token 失效（110/111）时自动刷新并重试一次。"""
+        """统一 POST。token 失效（110/111）时自动刷新并重试一次。
+
+        整段用 _call_lock 串行：requests.Session 非线程安全，而 api 层会把
+        云调用丢进线程池并发执行，必须保证同一时刻只有一个线程碰这个 Session。
+        """
+        with self._call_lock:
+            return self._post_locked(path, payload, retry_on_token)
+
+    def _post_locked(
+        self, path: str, payload: Dict[str, Any], retry_on_token: bool = True
+    ) -> Dict[str, Any]:
         url = f"{_API_BASE}{path}"
         for attempt in range(2):
             token = self._get_token()
@@ -761,6 +777,18 @@ class BaiduFaceService(FaceService):
         }
 
     # ------------------------------------------------------------ 自检
+
+    def warmup(self) -> None:
+        """启动预热：提前拿 access_token 并建库。
+
+        这样第一个来登录的人不会额外多等一次 token 往返 + 建库调用。
+        允许失败：真实调用时 _get_token / _ensure_group 会各自兜底重试。
+        """
+        try:
+            self._get_token()
+            self._ensure_group()
+        except Exception as e:  # noqa: BLE001
+            log.warning("百度预热未完成（不影响后续，首次调用会兜底）: %s", e)
 
     def selfcheck(self) -> dict:
         """连通性自检：token 能否获取、库列表能否读到（不消耗人脸调用次数）。"""

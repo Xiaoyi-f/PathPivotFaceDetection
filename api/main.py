@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -36,8 +37,16 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from face.base import FaceErrorCode, FaceService  # noqa: E402
+from face.env import load_env  # noqa: E402
 from face.factory import available_providers, create_face_service  # noqa: E402
 from face.store import Store  # noqa: E402
+
+# 启动时自动加载项目根目录的 .env。之前依赖 start.bat 用 cmd 的 for/f 读 .env，
+# 但 .env 是 LF 换行（Unix 格式），cmd 的 for/f 按 CRLF 分行会把整个文件当成一行、
+# 首字符 '#' 被当注释整行跳过，导致所有环境变量都没加载、FACE_PROVIDER 落空降级成 mock。
+# 这里用 Python 自己读（splitlines 正确处理 LF + UTF-8），彻底消除这个坑。
+# 显式传参（如命令行 FACE_PROVIDER=mock）仍然优先：load_env 默认不覆盖已存在的变量。
+load_env()
 
 logging.basicConfig(
     level=logging.INFO,
@@ -125,6 +134,20 @@ _svc = _build_service()
 _STATS = {"bind": 0, "login": 0, "cloud_calls": 0}
 
 
+@app.on_event("startup")
+async def _warmup_provider() -> None:
+    """启动预热：提前拿 token / 建库，让第一个登录的人少等一次往返。
+
+    失败不影响启动（每个 provider 首次真实调用时都会兜底重试），
+    这里只是把「可预热的准备」提前到后台线程里做掉。
+    """
+    if hasattr(_svc, "warmup"):
+        try:
+            await run_in_threadpool(_svc.warmup)
+        except Exception as e:  # noqa: BLE001
+            log.warning("provider 预热失败（不影响启动，首次调用会兜底）: %s", e)
+
+
 # ---------------------------------------------------------------- 工具
 
 
@@ -132,19 +155,21 @@ def _hash_pwd(password: str, salt: str) -> str:
     return hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 120_000).hex()
 
 
-def _new_user(username: str, password: str) -> str:
+async def _new_user(username: str, password: str) -> str:
     user_id = "u_" + secrets.token_hex(6)
     salt = secrets.token_hex(16)
-    store.create_user(user_id, username, f"{salt}${_hash_pwd(password, salt)}")
+    # PBKDF2 12 万次迭代是 CPU 密集，丢线程池，避免在事件循环里干算拖慢其它请求
+    digest = await run_in_threadpool(_hash_pwd, password, salt)
+    store.create_user(user_id, username, f"{salt}${digest}")
     return user_id
 
 
-def _verify_pwd(username: str, password: str) -> Optional[str]:
+async def _verify_pwd(username: str, password: str) -> Optional[str]:
     row = store.get_user_by_username(username)
     if not row:
         return None
     salt, _, digest = row["password_hash"].partition("$")
-    if _hash_pwd(password, salt) != digest:
+    if await run_in_threadpool(_hash_pwd, password, salt) != digest:
         return None
     return row["user_id"]
 
@@ -196,15 +221,15 @@ def _profile(user_id: str) -> dict:
 
 
 ERR_TEXT = {
-    FaceErrorCode.NO_FACE: "没有检测到人脸，请正对摄像头、让脸占画面 1/3 以上",
-    FaceErrorCode.MULTI_FACE: "画面里有多个人，请确保只有你一人",
-    FaceErrorCode.LOW_QUALITY: "画面质量不足（光线偏暗 / 离得太远 / 抖动），请换到亮处、靠近一点、保持 3 秒不动",
-    FaceErrorCode.LIVENESS_FAIL: "活体检测未通过，疑似照片/视频攻击，请真人操作",
+    FaceErrorCode.NO_FACE: "没有拍到人脸，请正对屏幕、让脸占画面三分之一以上",
+    FaceErrorCode.MULTI_FACE: "画面里不止一个人，请确保只有你一人",
+    FaceErrorCode.LOW_QUALITY: "画面不够清晰（光线偏暗 / 离得太远 / 有抖动），请换到亮处、靠近一点、保持 3 秒不动",
+    FaceErrorCode.LIVENESS_FAIL: "没有确认到是真人操作，请正对屏幕重新试一次",
     FaceErrorCode.NOT_MATCH: "和录入的人脸不一致，请确认是本人",
-    FaceErrorCode.NOT_BOUND: "该账号还没有录入人脸",
-    FaceErrorCode.UNAUTHORIZED: "云厂商密钥无效或服务未开通",
-    FaceErrorCode.SERVICE_ERROR: "云服务异常，请稍后重试",
-    FaceErrorCode.INVALID_PARAM: "参数不合法",
+    FaceErrorCode.NOT_BOUND: "这个账号还没有开启人脸登录",
+    FaceErrorCode.UNAUTHORIZED: "人脸服务暂时不可用，请稍后再试",
+    FaceErrorCode.SERVICE_ERROR: "服务暂时繁忙，请稍后重试",
+    FaceErrorCode.INVALID_PARAM: "提交的信息有误，请重试",
 }
 
 
@@ -279,13 +304,13 @@ async def register(username: str = Form(...), password: str = Form(...)):
         raise HTTPException(400, "密码至少 6 位")
     if store.get_user_by_username(username):
         raise HTTPException(409, "用户名已被占用")
-    user_id = _new_user(username, password)
+    user_id = await _new_user(username, password)
     return {"ok": True, "token": _issue_token(user_id), "profile": _profile(user_id)}
 
 
 @app.post("/api/v1/auth/login")
 async def password_login(username: str = Form(...), password: str = Form(...)):
-    user_id = _verify_pwd(username, password)
+    user_id = await _verify_pwd(username, password)
     if not user_id:
         raise HTTPException(401, "账号或密码错误")
     # 密码登录也进审计：应用主页要显示「上次登录方式」，没有这条就只剩刷脸记录
@@ -332,8 +357,8 @@ async def bind(
     img = await _read_upload(image, MAX_IMAGE_BYTES)
     vid = await _read_upload(video, MAX_MEDIA_BYTES)
 
-    # ① 质量检查
-    det = _svc.detect(img)
+    # ① 质量检查（阻塞云调用 → 线程池，避免卡死事件循环）
+    det = await run_in_threadpool(_svc.detect, img)
     if not det.error_code.is_ok or not det.has_face:
         store.audit("bind", user.user_id, _svc.name, error_code=det.error_code.value,
                     latency_ms=int((time.time() - t0) * 1000), detail="detect 未通过")
@@ -354,24 +379,30 @@ async def bind(
         return {
             "ok": False, "stage": "liveness_silent",
             "error_code": FaceErrorCode.LIVENESS_FAIL.value,
-            "message": f"图片疑似翻拍或屏幕翻照（活体分 {det.liveness:.2f} < {silent_thr}），"
-                       f"请用摄像头现场拍摄",
+            "message": "图片疑似翻拍或屏幕照片，请用摄像头现场拍摄",
         }
 
     # ② 活体 + 一致性：这一张照片和这段视频必须是同一个人
-    live = _svc.liveness_and_compare(vid, img)
+    live = await run_in_threadpool(_svc.liveness_and_compare, vid, img)
     _touch_cloud()
     if not live.matched:
         store.audit("bind", user.user_id, _svc.name, matched=False,
                     error_code=live.error_code.value, similarity=live.similarity,
                     latency_ms=int((time.time() - t0) * 1000), detail="活体/一致性 未通过")
+        # 录入阶段的「一致性」是「视频里的人 vs 照片里的人」同人校验，
+        # 不是「和已录入的人脸比对」。复用登录的 NOT_MATCH 文案会产生
+        # 「还没录入哪来的不一致」的歧义，这里单独给文案。
+        if live.error_code is FaceErrorCode.NOT_MATCH:
+            msg = "视频中的人和照片不是同一个人，请确认为本人照片并重新录制"
+        else:
+            msg = _friendly(live.error_code.value, live.error_msg)
         return {
             "ok": False, "stage": "liveness", "error_code": live.error_code.value,
-            "message": _friendly(live.error_code.value, live.error_msg),
+            "message": msg,
         }
 
     # ③ 入库
-    tpl = _svc.bind_template(user.user_id, img)
+    tpl = await run_in_threadpool(_svc.bind_template, user.user_id, img)
     if not tpl.error_code.is_ok:
         store.audit("bind", user.user_id, _svc.name, matched=False,
                     error_code=tpl.error_code.value,
@@ -406,7 +437,7 @@ async def unbind(token: str = Form("")):
     ok_remote = True
     if store.get_template(user.user_id):
         try:
-            ok_remote = _svc.unbind_template(user.user_id)
+            ok_remote = await run_in_threadpool(_svc.unbind_template, user.user_id)
             _touch_cloud()
         except NotImplementedError:
             ok_remote = True
@@ -447,8 +478,10 @@ async def face_login(
 
     vid = await _read_upload(video, MAX_MEDIA_BYTES)
 
-    # ★ 关键：活体 + 比对一次完成
-    res = _svc.verify_capture(vid, user_id=user_id, reference_image=ref)
+    # ★ 关键：活体 + 比对一次完成（阻塞云调用 → 线程池，避免卡死事件循环）
+    res = await run_in_threadpool(
+        _svc.verify_capture, vid, user_id=user_id, reference_image=ref
+    )
     _touch_cloud()
     latency = int((time.time() - t0) * 1000)
     store.audit(

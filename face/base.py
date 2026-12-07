@@ -203,6 +203,15 @@ class FaceService(ABC):
         """解绑：删除厂商侧模板。"""
         raise NotImplementedError(f"{self.name} 不支持模板解绑")
 
+    def warmup(self) -> None:
+        """可选：进程启动后的预热（拿 token / 建库 / 建立连接），默认空操作。
+
+        子类可覆盖，做一次性的、**允许失败**的后台准备；失败不应影响服务启动，
+        首次真实调用时自然会重试。api 层会在启动时把本方法丢进线程池执行，
+        避免「第一个登录的人被迫多等一次 token 往返 / 建库」。
+        """
+        return None
+
     # ---------- 编排便捷方法 ----------
 
     def verify_capture(
@@ -290,8 +299,7 @@ def _cmp_to_dict(cmp: CompareResult, path: str) -> dict:
         # 只供服务端写审计；调用方（api 层）不得把它塞进响应体
         "similarity": cmp.similarity,
         "error_code": code.value,
-        "message": cmp.error_msg
-        or ("" if cmp.matched else "未识别到本人"),
+        "message": cmp.error_msg or "",
     }
 
 

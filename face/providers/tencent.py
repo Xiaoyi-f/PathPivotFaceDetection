@@ -208,7 +208,9 @@ class TencentFaceService(FaceService):
     def _make_client(self, cls, cred, endpoint):
         hp = HttpProfile()
         hp.endpoint = endpoint
-        hp.reqTimeout = 30
+        # 登录场景要「快速失败」：LivenessCompare 实测约 3s，10s 足够；
+        # 原来的 30s 会让用户在服务异常时干等半分钟。
+        hp.reqTimeout = int(os.getenv("TENCENT_TIMEOUT", "10") or 10)
         cp = ClientProfile()
         cp.httpProfile = hp
         return cls(cred, self.region, cp)
@@ -357,11 +359,10 @@ class TencentFaceService(FaceService):
 
             if matched:
                 code, msg = FaceErrorCode.OK, ""
-            elif result == "Success" and sim < sim_thr:
-                # 活体通过，但相似度低于阈值 → 不是本人
-                code, msg = FaceErrorCode.NOT_MATCH, f"相似度 {sim:.0f} 未达阈值 {sim_thr:.0f}"
             elif result == "Success":
-                code, msg = FaceErrorCode.NOT_MATCH, "未识别到本人"
+                # 活体通过但没认出是本人（含相似度低于阈值）。相似度已落审计，
+                # 这里不把「相似度 XX 未达阈值 YY」这类术语透传给用户。
+                code, msg = FaceErrorCode.NOT_MATCH, ""
             else:
                 # 活体/检测失败：把腾讯云具体原因透传给用户，便于定位
                 code, msg = FaceErrorCode.LIVENESS_FAIL, _liveness_fail_hint(result, desc)
@@ -510,6 +511,19 @@ class TencentFaceService(FaceService):
             return False
 
     # ------------------------------------------------ 自检
+
+    def warmup(self) -> None:
+        """启动预热：提前把人像库建好。
+
+        建库只在第一次录入时才需要，但预热后第一个录入的用户不会多等一次
+        CreateGroup 往返。允许失败：bind_template 会再次 _ensure_group 兜底。
+        """
+        if self.iai is None:
+            return
+        try:
+            self._ensure_group()
+        except Exception as e:  # noqa: BLE001
+            log.warning("腾讯预热建库未完成（不影响后续，首次录入会兜底）: %s", e)
 
     def selfcheck(self) -> dict:
         """连通性自检：告诉用户到底卡在哪一步（密钥 / 服务未开通 / 欠费 / 网络）。"""
