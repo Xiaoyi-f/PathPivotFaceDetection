@@ -1,0 +1,988 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Face Login Demo v2",
+    "version": "2.0.0",
+    "description": "人脸登录子系统（景枢知途 · 求职者端）。\n\n错误约定：\n- 业务失败返回 HTTP 200，body 为 {ok:false, stage, error_code, message}；\n- 参数/鉴权失败返回 HTTP 4xx，body 为 {detail}；\n- 参数校验失败返回 HTTP 422，body 带 error_code=INVALID_PARAM。\n\n字段级说明（保留期、错误码全表、各 provider 差异）见 docs/API.md。"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "运维"
+        ],
+        "summary": "健康检查（provider 能力与降级状态）",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/debug/selfcheck": {
+      "get": {
+        "tags": [
+          "运维"
+        ],
+        "summary": "云端连通性自检（判断卡在密钥/开通/网络）",
+        "description": "判断卡在「密钥 / 服务未开通 / 网络」哪一环。",
+        "operationId": "selfcheck_api_v1_debug_selfcheck_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "认证"
+        ],
+        "summary": "注册账号",
+        "operationId": "register_api_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthRegisterForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "密码长度不足 6 位",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "密码至少 6 位"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "用户名已被占用",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "用户名已被占用"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "认证"
+        ],
+        "summary": "密码登录，换取会话 token",
+        "operationId": "password_login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthLoginForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "账号或密码错误（不区分账号是否存在）",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "账号或密码错误"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/profile": {
+      "get": {
+        "tags": [
+          "认证"
+        ],
+        "summary": "当前用户信息（含人脸状态与同意状态）",
+        "operationId": "profile_api_v1_auth_profile_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "会话 token，放在查询串 ?token=",
+              "title": "Token"
+            },
+            "description": "会话 token，放在查询串 ?token="
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "登录态失效（token 缺失、过期或无效）",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "登录已失效，请重新用密码登录"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "认证"
+        ],
+        "summary": "退出登录（幂等，未知 token 也返回 ok）",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthLogoutForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consent/grant": {
+      "post": {
+        "tags": [
+          "同意"
+        ],
+        "summary": "记录单独同意（可按 scope 批量，幂等）",
+        "description": "记录单独同意（可按 scope 批量）。",
+        "operationId": "consent_grant_api_v1_consent_grant_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentGrantForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "同意范围不是 face_login / third_party_compare",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "未知的同意范围：['face_xxx']"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态失效（token 缺失、过期或无效）",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "登录已失效，请重新用密码登录"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "前端持有的规则文案版本已过期，须刷新后重新阅读并同意",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": false,
+                  "stage": "consent",
+                  "error_code": "POLICY_VERSION_MISMATCH",
+                  "message": "处理规则已更新，请刷新页面后重新阅读并同意",
+                  "current_version": "2026-12-01"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consent/revoke": {
+      "post": {
+        "tags": [
+          "同意"
+        ],
+        "summary": "撤回同意（连带删除本地模板与云端人像，无法只撤一半）",
+        "description": "撤回同意，并「撤回即删除」：本地模板 + 云端人像都要清。\n\n只删一边等于没删——监管看的是「这个人的人脸数据还在不在」，\n而不是「你本地删了没」。",
+        "operationId": "consent_revoke_api_v1_consent_revoke_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentRevokeForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "登录态失效（token 缺失、过期或无效）",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "登录已失效，请重新用密码登录"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consent": {
+      "get": {
+        "tags": [
+          "同意"
+        ],
+        "summary": "当前同意状态、文案版本、还缺哪些范围",
+        "description": "当前同意状态与文案版本（前端据此决定要不要弹同意框）。",
+        "operationId": "consent_status_api_v1_consent_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "会话 token，放在查询串 ?token=",
+              "title": "Token"
+            },
+            "description": "会话 token，放在查询串 ?token="
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "登录态失效",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "登录已失效"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/legal/face-policy": {
+      "get": {
+        "tags": [
+          "页面"
+        ],
+        "summary": "《人脸信息处理规则》页面（告知必须可获取）",
+        "description": "《人脸信息处理规则》正式文本。\n\n空链接（javascript:;）等于没有告知——告知必须「可获取」，\n所以这里提供真实可打开的页面。",
+        "operationId": "face_policy_legal_face_policy_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "404": {
+            "description": "规则文本缺失",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "规则文本缺失"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/delete": {
+      "post": {
+        "tags": [
+          "认证"
+        ],
+        "summary": "注销账号（级联删四表 + 云端人像 + 审计去标识化，不可逆）",
+        "description": "注销账号：删账号数据 + 云端人像，审计去标识化后留存。\n\n为什么要求重新输密码：注销不可逆，而 token 可能被窃取。\n只凭一个会话就删号，等于给「会话劫持」开了个删库入口。",
+        "operationId": "account_delete_api_v1_account_delete_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeleteForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "登录态失效（token 缺失、过期或无效）",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "登录已失效，请重新用密码登录"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "注销时二次验密失败",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "密码不正确，无法注销"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/face/bind": {
+      "post": {
+        "tags": [
+          "人脸"
+        ],
+        "summary": "录入人脸：质量检查 → 静默活体 → 与照片比对 → 写入厂商人像库",
+        "description": "录入三步（只有第 3 步是真正付费的大头）：\n    ① detect        质量检查（人脸数、质量分）\n    ② verify_capture 活体 + 一致性比对（新视频 vs 这张照片，必须同一人）\n    ③ bind_template 写入厂商人像库，拿到 face_id",
+        "operationId": "bind_api_v1_face_bind_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/FaceBindForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "上传的文件为空",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "文件为空"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态失效（token 缺失、过期或无效）",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "登录已失效，请重新用密码登录"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "缺少当前文案版本的有效同意（在读上传之前就拦下，不消耗带宽）",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": false,
+                  "stage": "consent",
+                  "error_code": "CONSENT_REQUIRED",
+                  "message": "请先阅读并同意《人脸信息处理规则》",
+                  "missing_scopes": [
+                    "face_login",
+                    "third_party_compare"
+                  ],
+                  "policy_version": "2026-12-01"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "上传文件超过上限（图片 2,000,000 B / 视频 3,500,000 B，可用 MAX_IMAGE_BYTES、MAX_MEDIA_BYTES 调整）",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "文件过大：2000001 > 2000000 字节"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/face/unbind": {
+      "post": {
+        "tags": [
+          "人脸"
+        ],
+        "summary": "关闭人脸登录（删除本地模板 + 云端人像 + 撤回全部同意留痕）",
+        "operationId": "unbind_api_v1_face_unbind_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/FaceUnbindForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "登录态失效（token 缺失、过期或无效）",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "登录已失效，请重新用密码登录"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/face/login": {
+      "post": {
+        "tags": [
+          "人脸"
+        ],
+        "summary": "刷脸登录（无需 token，1 次云调用）",
+        "description": "刷脸登录：**一次云调用**完成「活体 + 和录入照比对」。\n\n不需要先登录——这正是刷脸登录的意义。目标用户由 username 指定，\n基准照从库里取（录入时保存的那张）。\n\n**业务失败一律 HTTP 200 + `{ok:false}`**，请判 `error_code` 而不是 HTTP 状态码：\n\n| error_code | stage | 含义与下一步 |\n|---|---|---|\n| `NOT_BOUND` | precheck | 该账号没录入人脸，或基准照已过保留期 → 用密码登录后重新开启 |\n| `PROVIDER_MISMATCH` | precheck | 模板来自其他厂商（切换过 provider）→ 用密码登录后重新采集 |\n| `CONSENT_REQUIRED` | consent | 缺少 `third_party_compare` 有效同意 → 用密码登录后重新开启 |\n| `REF_IMAGE_UNREADABLE` | precheck | 基准照解密失败（密钥轮换/密文损坏）→ 重新录入 |\n| `NO_FACE` / `LOW_QUALITY` / `MULTI_FACE` | detect | 画面问题 → 重拍 |\n| `LIVENESS_FAIL` | liveness/compare | 判定非真人 → 重拍 |\n| `NOT_MATCH` | compare | 不是本人 |",
+        "operationId": "face_login_api_v1_face_login_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/FaceLoginForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "账号不存在或人脸不匹配（不区分，避免账号枚举）",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "账号或人脸不匹配"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "上传文件超过上限（图片 2,000,000 B / 视频 3,500,000 B，可用 MAX_IMAGE_BYTES、MAX_MEDIA_BYTES 调整）",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "文件过大：2000001 > 2000000 字节"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/demo/seed": {
+      "post": {
+        "tags": [
+          "运维"
+        ],
+        "summary": "建演示账号 demo（仅开发用，PRODUCTION 环境应关闭）",
+        "description": "建一个演示账号 demo / demo123456，方便第一次打开页面就能玩。",
+        "operationId": "seed_demo_api_v1_demo_seed_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "AuthRegisterForm": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "账号名，全局唯一；重复返回 409"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "密码，至少 6 位；服务端以 PBKDF2-SHA256 加盐存储"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "AuthRegisterForm"
+      },
+      "AuthLoginForm": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "账号名"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "密码；错误时统一返回 401，避免账号枚举"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "AuthLoginForm"
+      },
+      "AuthLogoutForm": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "会话 token；无效也返回 ok",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "AuthLogoutForm"
+      },
+      "ConsentGrantForm": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "会话 token",
+            "default": ""
+          },
+          "scopes": {
+            "type": "string",
+            "title": "Scopes",
+            "description": "逗号分隔，可选值 face_login（采集用于快捷登录）、third_party_compare（向受托方传输图像做比对）；留空等同于两者都记",
+            "default": "face_login,third_party_compare"
+          },
+          "policy_version": {
+            "type": "string",
+            "title": "Policy Version",
+            "description": "前端读到的规则文案版本；留空取服务端当前版本，不一致返回 409",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "ConsentGrantForm"
+      },
+      "ConsentRevokeForm": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "会话 token",
+            "default": ""
+          },
+          "scopes": {
+            "type": "string",
+            "title": "Scopes",
+            "description": "逗号分隔；为空表示撤回全部范围。注意：只要该用户有模板，撤回任一范围都会连带删除人脸模板",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "ConsentRevokeForm"
+      },
+      "AccountDeleteForm": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "会话 token",
+            "default": ""
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "当前账号密码，用于二次验密；错误返回 403"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "AccountDeleteForm"
+      },
+      "FaceBindForm": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "会话 token（缺失按「会话过期」处理，返回 401 而非 422）",
+            "default": ""
+          },
+          "image": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "description": "正脸照，JPEG/PNG，上限 2,000,000 字节"
+          },
+          "video": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Video",
+            "description": "活体视频，3 秒左右，上限 3,500,000 字节"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image",
+          "video"
+        ],
+        "title": "FaceBindForm"
+      },
+      "FaceUnbindForm": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "会话 token",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "FaceUnbindForm"
+      },
+      "FaceLoginForm": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "账号名；不存在时返回 401，不透露是否存在"
+          },
+          "video": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Video",
+            "description": "活体视频，3 秒左右，上限 3,500,000 字节"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "video"
+        ],
+        "title": "FaceLoginForm"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8010",
+      "description": "本机开发"
+    }
+  ],
+  "tags": [
+    {
+      "name": "认证",
+      "description": "注册、密码登录、会话与注销"
+    },
+    {
+      "name": "同意",
+      "description": "单独同意的授予、撤回与状态查询（合规留痕）"
+    },
+    {
+      "name": "人脸",
+      "description": "录入、解绑与刷脸登录；业务失败返回 200 + ok:false"
+    },
+    {
+      "name": "运维",
+      "description": "健康检查、连通性自检、演示账号"
+    },
+    {
+      "name": "页面",
+      "description": "直接返回 HTML 的页面路由"
+    }
+  ]
+}

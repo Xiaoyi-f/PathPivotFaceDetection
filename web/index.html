@@ -16,30 +16,30 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;font-size:15px;line-height:1.6}
 button{font-family:inherit;cursor:pointer}
-.wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
-.card{display:grid;grid-template-columns:320px 480px;background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 8px 30px rgba(24,36,44,.08);max-width:800px;width:100%}
+.wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:36px}
+.card{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,640px);background:var(--panel);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 12px 44px rgba(24,36,44,.11);max-width:1040px;width:100%}
 
-.brand{background:var(--side);color:var(--side-ink);padding:36px 30px;display:flex;flex-direction:column}
-.brand .logo{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-.brand h1{margin:0;font-size:19px;font-weight:600;color:#F2F6F7}
-.brand .sub{font-size:13px;color:var(--side-ink-2);margin:2px 0 24px}
-.brand .slogan{font-size:13px;line-height:1.7;color:#8FD0C8;border-left:2px solid var(--accent);padding:6px 12px;background:rgba(47,125,117,.16);border-radius:0 8px 8px 0;margin-bottom:26px}
-.brand .feat{list-style:none;margin:0;padding:0;display:grid;gap:12px}
-.brand .feat li{display:flex;gap:9px;font-size:13px;color:var(--side-ink);align-items:flex-start}
-.brand .feat li i{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none;margin-top:8px}
-.brand .foot{margin-top:auto;font-size:12px;color:var(--side-ink-2)}
+.brand{background:var(--side);color:var(--side-ink);padding:50px 38px;display:flex;flex-direction:column}
+.brand .logo{display:flex;align-items:center;gap:11px;margin-bottom:12px}
+.brand h1{margin:0;font-size:24px;font-weight:600;color:#F2F6F7}
+.brand .sub{font-size:15px;color:var(--side-ink-2);margin:3px 0 28px}
+.brand .slogan{font-size:14.5px;line-height:1.7;color:#8FD0C8;border-left:3px solid var(--accent);padding:8px 14px;background:rgba(47,125,117,.16);border-radius:0 9px 9px 0;margin-bottom:30px}
+.brand .feat{list-style:none;margin:0;padding:0;display:grid;gap:15px}
+.brand .feat li{display:flex;gap:10px;font-size:14px;color:var(--side-ink);align-items:flex-start}
+.brand .feat li i{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none;margin-top:9px}
+.brand .foot{margin-top:auto;font-size:13px;color:var(--side-ink-2)}
 
-.main{padding:32px 36px;display:flex;flex-direction:column}
-.title{font-size:18px;font-weight:600;margin:0 0 4px}
-.desc{font-size:13px;color:var(--ink-3);margin:0 0 20px}
+.main{padding:48px 52px;display:flex;flex-direction:column}
+.title{font-size:24px;font-weight:600;margin:0 0 8px}
+.desc{font-size:14.5px;color:var(--ink-3);margin:0 0 26px}
 
-.form{display:grid;gap:16px}
-.field label{display:block;font-size:13px;color:var(--ink-2);margin-bottom:7px}
-.field input{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 14px;font-size:14px;color:var(--ink);outline:none}
+.form{display:grid;gap:20px}
+.field label{display:block;font-size:14px;color:var(--ink-2);margin-bottom:9px}
+.field input{width:100%;height:54px;border:1px solid var(--line);border-radius:12px;padding:0 18px;font-size:15.5px;color:var(--ink);outline:none}
 .field input:focus{border-color:var(--accent)}
-.btn{height:46px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:15px;font-weight:500;transition:.15s;width:100%}
+.btn{height:56px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-size:16.5px;font-weight:500;transition:.15s;width:100%}
 .btn:hover{background:var(--accent-dark)}
-.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent);height:40px;font-size:14px}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent);height:50px;font-size:15.5px}
 .btn.ghost:hover{background:var(--accent-soft)}
 .btn:disabled{background:#B9C6C4;cursor:not-allowed}
 
@@ -66,7 +66,7 @@ button{font-family:inherit;cursor:pointer}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(47,125,117,.22);border-top-color:#2F7D75;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:7px}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-.status{margin-top:14px;padding:12px 14px;border-radius:10px;font-size:13.5px;display:none;line-height:1.55}
+.status{margin-top:16px;padding:14px 16px;border-radius:11px;font-size:14.5px;display:none;line-height:1.55}
 .status.show{display:block}
 .status.ok{background:var(--ok-soft);color:var(--ok)}
 .status.warn{background:var(--warn-soft);color:#7A4E22}
@@ -117,14 +117,14 @@ button{font-family:inherit;cursor:pointer}
 .modal .agree span{font-size:13px;color:var(--ink-2);line-height:1.55}
 .modal .agree span a{color:var(--accent);text-decoration:none}
 
-.tabs{display:flex;gap:6px;margin-bottom:18px;border-bottom:1px solid var(--line)}
-.tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:8px 4px 10px;font-size:14px;color:var(--ink-3)}
+.tabs{display:flex;gap:6px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:11px 4px 13px;font-size:16px;color:var(--ink-3)}
 .tabs button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:500}
-.meta{font-size:12px;color:var(--ink-3);margin-top:10px;line-height:1.7}
+.meta{font-size:13px;color:var(--ink-3);margin-top:16px;line-height:1.7}
 .meta code{background:var(--line-2);padding:1px 6px;border-radius:5px;font-size:11.5px}
 .badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;background:var(--warn-soft);color:var(--warn);margin-left:6px;vertical-align:middle}
 .badge.ok{background:var(--ok-soft);color:var(--ok)}
-@media (max-width:700px){.card{grid-template-columns:1fr}.brand{display:none}}
+@media (max-width:960px){.card{grid-template-columns:1fr}.brand{display:none}}
 
 /* ============================================================
    应用主页（登录成功 / 人脸录入成功后的落地页）
@@ -533,6 +533,24 @@ function hideStatus(el){
   s.className = 'status'; s.innerHTML = '';
 }
 
+/* 登录页自己的提示条 —— 别再往 #status 里写。
+   #status 属于「人脸采集」面板（panel2），在登录页是不可见的：
+   之前刷脸被拦（同意失效 / 厂商更换）时把原因写进去，
+   用户看到的就只是「弹窗一关、回到密码框」，一句解释都没有。 */
+function authStatus(type, text){
+  let s = document.getElementById('authStatus');
+  if(!s){
+    s = document.createElement('div');
+    s.id = 'authStatus';
+    s.className = 'status';
+    const pwd = $('pwdBox');
+    pwd.parentNode.insertBefore(s, pwd);
+  }
+  if(!text){ s.className = 'status'; s.innerHTML = ''; return; }
+  s.className = 'status show ' + (type || 'info');
+  s.innerHTML = text;
+}
+
 // 拍照：从 video 元素抓一帧
 function grabFrame(video, type='image/jpeg', q=0.92){
   const w = video.videoWidth, h = video.videoHeight;
@@ -716,6 +734,7 @@ function switchMode(mode){
   if(mode === 'face'){
     const u = getLastUser();
     $('faceMeta').textContent = u ? ('将用账号「' + u + '」登录') : '首次请先用密码登录一次，之后就能直接刷脸。';
+    authStatus(null, '');   // 用户已经看到提示并主动再试，清掉旧说明
   }
 }
 
@@ -728,6 +747,7 @@ async function doLogin(){
   try{
     const r = await api('/api/v1/auth/login', { method:'POST', body: form({ username: a, password: p }) });
     if(!saveToken(r.token)) throw new Error('登录返回的 token 无效，请重试');
+    authStatus(null, '');   // 登录成功，清掉上一条「为什么退回密码登录」的说明
     state.profile = r.profile;
     $('faceUserInput').value = a; setLastUser(a);
     // 已经开过人脸的：直接进主页，不打断；没开过的才走引导
@@ -762,7 +782,7 @@ async function confirmConsent(){
   if(!state.token){
     showMask('consentMask', false);
     backToLogin();
-    setStatus('status', 'danger', '❌ 登录已失效，请重新用密码登录');
+    authStatus('danger', '登录已失效，请重新用密码登录');
     return;
   }
   btn.disabled = true; btn.textContent = '正在记录…';
@@ -813,7 +833,7 @@ async function startCapture(){
   if(!state.token){
     closeCamera();
     backToLogin();
-    setStatus('status', 'danger', '❌ 登录已失效，请先用密码登录，再开启人脸登录');
+    authStatus('danger', '登录已失效，请先用密码登录，再开启人脸登录');
     return;
   }
   btn.disabled = true; btn.textContent = '准备中…';
@@ -869,7 +889,7 @@ async function startCapture(){
     if(e.status === 401){
       state.token = ''; localStorage.removeItem('face_token');
       backToLogin();
-      setStatus('status', 'danger', '❌ ' + friendlyError(e));
+      authStatus('danger', friendlyError(e));
       return;
     }
     // 后端没有有效的同意记录：弹回同意框，别让人对着采集页反复重试
@@ -984,10 +1004,11 @@ async function confirmFaceLogin(){
       closeLoginMask(false);
       switchMode('pwd');
       $('accInput').value = u;
-      setStatus('status', 'info',
+      // 必须写到登录页自己的提示条上，否则用户只会看到「弹窗关掉、回到密码框」
+      authStatus('warn',
         e.data.error_code === 'PROVIDER_MISMATCH'
-          ? '人脸识别服务已更新，请先用密码登录，登录后重新开启人脸登录'
-          : '请先用密码登录，登录后可重新开启人脸登录');
+          ? '⚠️ 人脸识别服务已更换，本账号的人脸需要重新采集一次。<br>请先用密码登录，进入后在「账号与安全」里点「重新采集」。密码登录不受影响。'
+          : '⚠️ 需要重新确认《人脸信息处理规则》的授权。<br>请先用密码登录，进入后按提示重新开启人脸登录。');
       return;
     }
     b.style.display = ''; b.textContent = '再试一次';
@@ -1030,7 +1051,7 @@ function enterApp(method){
     hideApp();
     switchPanel(1);
     switchMode('pwd');
-    setStatus('status', 'danger', '❌ 登录已失效，请重新登录');
+    authStatus('danger', '登录已失效，请重新用密码登录');
     return;
   }
   closeCamera();
@@ -1045,6 +1066,9 @@ function renderApp(method){
   const p = state.profile || {};
   const name = p.display_name || p.username || '用户';
   const bound = !!p.face_bound;
+  // 模板是旧厂商录的：数值还在，但拿它去当前服务比对必然失败。
+  // 这种「看起来已开启、实际永远刷不进去」的状态必须显式告诉用户。
+  const needRecollect = bound && !!p.provider_mismatch;
 
   $('appWho').textContent = name;
   $('appHello').textContent = '欢迎回来，' + name;
@@ -1054,12 +1078,15 @@ function renderApp(method){
   $('tagTime').textContent = last ? ('登录时间 ' + fmtTs(last.at)) : '—';
 
   const tf = $('tagFace');
-  tf.textContent = bound ? '人脸登录已开启' : '人脸登录未开启';
-  tf.className = bound ? 'ok' : 'warn';
+  tf.textContent = needRecollect ? '人脸需重新采集'
+    : (bound ? '人脸登录已开启' : '人脸登录未开启');
+  tf.className = (bound && !needRecollect) ? 'ok' : 'warn';
 
-  $('secFaceDesc').textContent = bound
-    ? '已开启，下次登录可以直接刷脸进入'
-    : '未开启，下次仍需输入密码';
+  $('secFaceDesc').textContent = needRecollect
+    ? '本账号的人脸由旧版服务采集，当前服务无法比对，需要重新采集一次（密码登录不受影响）'
+    : (bound
+      ? '已开启，下次登录可以直接刷脸进入'
+      : '未开启，下次仍需输入密码');
 
   // 「我的人脸数据」：存了什么、存到什么时候、按哪版规则授权的。
   // 《个保法》第 17 条要求告知保存期限，用户也有权随时看到这些。
@@ -1068,6 +1095,7 @@ function renderApp(method){
   const consent = p.consent || {};
   const meta = [];
   if(bound){
+    if(needRecollect) meta.push('素材来自旧版服务，需重新采集');
     if(p.bound_at) meta.push('录入于 ' + fmtTs(p.bound_at));
     if(fd.expire_at) meta.push('照片保留至 ' + fmtTs(fd.expire_at));
     else if(fd.stored) meta.push('照片保留 ' + (fd.retention_days || 30) + ' 天');
@@ -1077,16 +1105,23 @@ function renderApp(method){
   $('secFaceData').textContent = meta.join(' · ');
 
   const btn = $('secFaceBtn');
-  btn.textContent = bound ? '关闭人脸登录' : '立即开启';
-  btn.className = 'mini' + (bound ? ' danger' : '');
+  btn.textContent = needRecollect ? '重新采集' : (bound ? '关闭人脸登录' : '立即开启');
+  // 「重新采集」不是解绑，别染成危险色
+  btn.className = 'mini' + (bound && !needRecollect ? ' danger' : '');
 
-  $('appSub').textContent = bound
-    ? '下次可以直接刷脸进入，也可以继续用密码登录。'
-    : '还没有开启人脸登录，可在下方「账号与安全」里开启。';
+  $('appSub').textContent = needRecollect
+    ? '人脸识别服务已更换，重新采集一次后即可继续刷脸登录。'
+    : (bound
+      ? '下次可以直接刷脸进入，也可以继续用密码登录。'
+      : '还没有开启人脸登录，可在下方「账号与安全」里开启。');
 
   // 只在「刚录入成功」那一次提示，避免每次进主页都弹
   if(method === 'bind'){
     $('appBannerText').textContent = '🎉 人脸已开启，下次登录可以直接刷脸进入。';
+    $('appBanner').classList.add('on');
+  }else if(needRecollect){
+    // 刚被刷脸拦下、改用密码进来的人，要在这里看到原因和下一步
+    $('appBannerText').textContent = '⚠️ 人脸识别服务已更换，本账号需要重新采集一次人脸（本次登录不受影响）。';
     $('appBanner').classList.add('on');
   }
 
@@ -1127,8 +1162,10 @@ async function doLogout(){
 
 /* 账号与安全里那颗按钮：已开启则解绑，未开启则走引导+同意 */
 async function onFaceAction(){
-  const bound = state.profile && state.profile.face_bound;
-  if(!bound){ showMask('guideMask', true); return; }
+  const p = state.profile || {};
+  const bound = !!p.face_bound;
+  // 旧厂商的模板：这颗按钮是「重新采集」，直接进采集引导，别走解绑
+  if(!bound || p.provider_mismatch){ showMask('guideMask', true); return; }
   if(!confirm('关闭后需要重新录入才能刷脸登录，确定关闭吗？')) return;
   if(!state.token){ doLogout(); return; }
   try{
@@ -1174,7 +1211,7 @@ async function confirmDeleteAccount(){
     switchPanel(1);
     switchMode('pwd');
     $('pwdInput').value = ''; $('accInput').value = '';
-    setStatus('status', 'ok', '账号已注销，人脸数据与云端人像均已删除');
+    authStatus('ok', '账号已注销，人脸数据与云端人像均已删除');
   }catch(e){
     if(e.status === 401){ doLogout(); return; }
     alert(friendlyError(e));

@@ -386,14 +386,18 @@ face-python-sdk-demo/
 ├── scripts/
 │   ├── preflight.py          # ★ 启动前体检：依赖 / 加密密钥 / 端口 / .env 换行
 │   ├── liveness_probe.py     # ★ 活体专项探针：L0/L1/L2 三层 + 照片攻击测试
+│   ├── export_openapi.py     # ★ 导出 docs/openapi.json + .yaml（离线，不用起服务）
+│   ├── seal_backup.py        # ★ 明文备份加密归档 / --open 还原（替换「删了就没回滚」）
 │   ├── migrate_ref_image_crypto.py  # 历史明文基准照 → 密文迁移（含 VACUUM 清残留）
 │   └── prep_image.py         # 照片压缩（长边 ≤1280、≤1MB）
 ├── tests/
 │   ├── selftest.py           # 函数级自测（23 项，离线可跑）
 │   ├── http_e2e.py           # HTTP 端到端（需服务在跑）
-│   ├── compliance.py         # 合规验收（8 项，对应整改方案第 6 节）
+│   ├── compliance.py         # 合规验收（数据层 10 项 + 接口层 12 项）
 │   └── fixtures/             # 本地素材（人脸照/视频，已 gitignore）
 ├── docs/
+│   ├── API.md                # ★ 接口文档：参数、响应示例、错误码全表、合规约束
+│   ├── openapi.json / .yaml  # ★ 机器可读规范（scripts/export_openapi.py 生成）
 │   ├── 腾讯云接入.md          # SDK 获取与开通步骤
 │   ├── 人脸信息处理规则.md     # 正式告知文本（与 /legal/face-policy 页面同源内容）
 │   └── 变更记录-v1到v2.md     # 9 条历史修复的来龙去脉
@@ -413,25 +417,42 @@ face-python-sdk-demo/
 
 ## 接口清单
 
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| GET | `/health` | provider 能力 + 调用计数（`merged_call` 表示是否合并）；`degraded=true` 表示当前不是你要的实现（未配置回落 mock，或初始化失败降级），`degraded_reason` 给出原因 |
-| GET | `/api/v1/debug/selfcheck` | 云端连通性自检：卡在密钥/开通/网络哪一环 |
-| POST | `/api/v1/demo/seed` | 建演示账号 `demo` |
-| POST | `/api/v1/auth/register` | 注册（username, password） |
-| POST | `/api/v1/auth/login` | 密码登录 → token |
-| GET | `/api/v1/auth/profile?token=` | 当前用户信息（含 `face_bound`、`face_data` 保留期、`consent`） |
-| POST | `/api/v1/face/bind` | 录入：token + image + video（**无有效同意时 403**） |
-| POST | `/api/v1/face/login` | 刷脸登录：username + video；模板与当前 provider 不一致时返回 `PROVIDER_MISMATCH` |
-| POST | `/api/v1/face/unbind` | 解绑：token（同时写撤回同意） |
-| POST | `/api/v1/auth/logout` | 退出登录 |
-| POST | `/api/v1/consent/grant` | 记录单独同意（scopes, policy_version） |
-| POST | `/api/v1/consent/revoke` | 撤回同意 → 删本地模板 + 云端人像 |
-| GET | `/api/v1/consent?token=` | 当前同意状态、文案版本、是否还缺同意 |
-| POST | `/api/v1/account/delete` | 注销账号：token + password（级联删除 + 审计去标识化） |
-| GET | `/legal/face-policy` | 《人脸信息处理规则》页面 |
+> **完整版**：[docs/API.md](docs/API.md) —— 逐端点请求参数、成功响应示例、错误码全表、合规约束。
+> **机器可读版**：`docs/openapi.json` / `docs/openapi.yaml`（OpenAPI 3.1，15 个路径）。
+> 重新生成：`python scripts/export_openapi.py`；对外发布加 `--public`，会去掉 `demo/seed` 与 `debug/selfcheck`。
+> 服务运行中也可访问 `/docs`（Swagger UI）、`/redoc`、`/openapi.json`。
 
-统一的失败响应结构：
+表单接口用 `application/x-www-form-urlencoded`，带文件的用 `multipart/form-data`；**发 JSON 一律 422**。
+
+| 方法 | 路径 | 请求 | 说明 |
+|---|---|---|---|
+| GET | `/health` | — | provider 能力 + 调用计数（`merged_call` 表示是否合并）；`degraded=true` 表示当前不是你要的实现（未配置回落 mock，或初始化失败降级），`degraded_reason` 给出原因 |
+| GET | `/api/v1/debug/selfcheck` | — | 云端连通性自检（会真实调一次云）：卡在密钥/开通/网络哪一环 |
+| POST | `/api/v1/demo/seed` | — | 建演示账号 `demo`，响应含明文密码（仅开发用） |
+| POST | `/api/v1/auth/register` | form `username, password` | 密码 ≥ 6 位；重名 409 |
+| POST | `/api/v1/auth/login` | form `username, password` | 密码登录 → token；错误统一 401 |
+| GET | `/api/v1/auth/profile` | query `token` | 当前用户信息（`face_bound`、`template_provider`、`face_data`、`consent`、`last_login`） |
+| POST | `/api/v1/auth/logout` | form `token`（可空） | 幂等，无效 token 也返回 ok |
+| POST | `/api/v1/consent/grant` | form `token, scopes?, policy_version?` | `scopes` 默认两者都记；版本不符 409 |
+| POST | `/api/v1/consent/revoke` | form `token, scopes?` | `scopes` 空=撤回全部；**只要有模板就连带删除** |
+| GET | `/api/v1/consent` | query `token` | 当前同意状态、文案版本、`needs_consent` |
+| POST | `/api/v1/account/delete` | form `token, password` | 注销：级联删四表 + 审计去标识化；密码错 403 |
+| POST | `/api/v1/face/bind` | multipart `token, image, video` | 录入：**无有效同意时 403 `CONSENT_REQUIRED`** |
+| POST | `/api/v1/face/unbind` | form `token` | 关闭人脸登录（删模板 + 云删 + 撤回全部同意） |
+| POST | `/api/v1/face/login` | multipart `username, video` | 刷脸登录，无需 token；失败为 **200 + `ok:false`** |
+| GET | `/legal/face-policy` | — | 《人脸信息处理规则》页面 |
+
+### 两个 scope
+
+| scope | 含义 | 必要条件 |
+|---|---|---|
+| `face_login` | 采集人脸用于快捷登录 | 录入时必需（所有 provider） |
+| `third_party_compare` | 为比对向受托方（腾讯/百度）传输人脸图像 | **录入与刷脸登录都必需**，仅 `FACE_PROVIDER != mock` 时要求 |
+
+只撤回 `third_party_compare` 也会让刷脸不可用——因为比对本身就要把图发给厂商。
+`GET /api/v1/consent` 的 `required_scopes` 会随 provider 变化，前端应照返回值渲染，不要硬编码。
+
+### 统一的业务失败结构（HTTP 200）
 
 ```json
 {
@@ -442,7 +463,19 @@ face-python-sdk-demo/
 }
 ```
 
-`stage` 取值：`validate` / `detect` / `liveness` / `bind` / `precheck` / `compare` / `dispatch`
+注意：**`CONSENT_REQUIRED` 在 `/face/bind` 是 403，在 `/face/login` 是 200**——按状态码分流会漏。
+
+`stage` 取值（9 个）：`validate` / `consent` / `detect` / `liveness_silent` / `liveness` / `bind` / `precheck` / `compare` / `dispatch`
+
+`error_code` 共 16 个（含 5 个由 api 层直接产生的业务码），全表见 [docs/API.md 第 1 节](docs/API.md#1-错误码总表)。最常遇到的是这五个：
+
+| error_code | HTTP | 含义 | 客户端动作 |
+|---|---|---|---|
+| `NOT_BOUND` | 200 | 没录人脸，或基准照已过保留期 | 密码登录后重新开启 |
+| `PROVIDER_MISMATCH` | 200 | 模板来自其他厂商（切换过 provider） | 密码登录后「重新采集」 |
+| `CONSENT_REQUIRED` | 403 / 200 | 缺当前版本有效同意 | 重新走同意弹窗 |
+| `POLICY_VERSION_MISMATCH` | 409 | 前端持有的文案版本过期 | 刷新页面重新同意 |
+| `REF_IMAGE_UNREADABLE` | 200 | 基准照解密失败 | 重新录入 |
 
 `path` 取值（写进审计，用来回溯「这一单是怎么比出来的」）：
 

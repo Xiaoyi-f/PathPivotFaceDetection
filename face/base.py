@@ -43,6 +43,13 @@ class FaceErrorCode(str, Enum):
     UNAUTHORIZED = "UNAUTHORIZED"          # 密钥无效 / 未开通服务 / 欠费
     INVALID_PARAM = "INVALID_PARAM"        # 参数非法
 
+    # ---- 以下由 api 层直接产生，不对应任何厂商错误码 ----
+    CONSENT_REQUIRED = "CONSENT_REQUIRED"              # 缺少当前版本的有效同意
+    POLICY_VERSION_MISMATCH = "POLICY_VERSION_MISMATCH"  # 前端持有的文案版本已过期
+    PROVIDER_MISMATCH = "PROVIDER_MISMATCH"            # 模板来自其他 provider，需重新录入
+    REF_IMAGE_UNREADABLE = "REF_IMAGE_UNREADABLE"      # 基准照解密失败（密钥轮换/密文损坏）
+    BAD_PASSWORD = "BAD_PASSWORD"                      # 敏感操作二次验密失败（仅写审计）
+
     @property
     def is_ok(self) -> bool:
         return self is FaceErrorCode.OK
